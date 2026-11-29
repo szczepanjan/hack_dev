@@ -8,7 +8,7 @@ A local RAG tool for procurements governed by the **Defence and Security Public 
 
 Everything runs on your machine: sentence-transformers embeddings, ChromaDB, Ollama. No external LLM APIs, no auth, no fine-tuning.
 
-The app has two workflows. The notice review uses the DSPCR corpus to review a single document. **Supplier Tender** compares a short register of mandatory buyer requirements with a separate supplier submission. Its assessment matrix quotes the supplier's text and gives its location for assessor sign-off.
+The app has two workflows. The notice review uses the public corpus to review a single document; a document that names the DSPCR is checked against DSPCR material, any other against Procurement Act 2023 material. **Supplier Tender** compares a short register of mandatory buyer requirements with a separate supplier submission. Its assessment matrix quotes the supplier's text and gives its location for assessor sign-off.
 
 ## Setup
 
@@ -83,5 +83,5 @@ All material is Crown copyright, used under the [Open Government Licence v3.0](h
 **Caveats**
 
 - The current MOD *Knowledge in Defence* (KiD) portal required a login. The bundled archive editions are historical (2002–2010) and include DEFCON 659, not 659A. Verify the terms incorporated in the actual contract.
-- From 24 February 2025, the Procurement Act 2023 generally replaced the DSPCR. Check the [transitional and saving provisions](https://www.legislation.gov.uk/uksi/2024/716/regulation/3) before using this corpus; it does not cover the new regime.
+- From 24 February 2025, the Procurement Act 2023 generally replaced the DSPCR. `data/current/` holds the Act, the Procurement Regulations 2024, the [transitional and saving regulations](https://www.legislation.gov.uk/uksi/2024/716/regulation/3) and the Cabinet Office guidance collection, as published on the fetch date. It does not include the MOD Commercial Toolkit, current DEFCONs or internal policy; load those from authorised files.
 - Reports are decision support, not legal advice. For long documents, the model reviews only the beginning; split long documents and review the remaining sections separately.

@@ -5,7 +5,7 @@ from unittest.mock import patch
 from streamlit.testing.v1 import AppTest
 
 from config import SAMPLE_DIR
-from tender import OUTCOMES, assessment_markdown, parse_inputs, review_tender
+from tender import OUTCOMES, UNVERIFIED, assessment_markdown, parse_inputs, review_tender
 
 
 class TenderDemoTest(unittest.TestCase):
@@ -35,7 +35,10 @@ class TenderDemoTest(unittest.TestCase):
         self.assertIn("Attachment A", rows[3].evidence.location)
         self.assertIn("14 business days", assessment_markdown(rows, "local-test"))
         self.assertIn("Alex Morgan", generate.call_args.args[0])
-        self.assertIn("[Attachment A — Replacement procedure, page 4]\nE4: Alex Morgan", generate.call_args.args[0])
+        self.assertIn(
+            '{"section": "Attachment A — Replacement procedure, page 4", "passages": [{"id": "E4", "text": "Alex Morgan',
+            generate.call_args.args[0],
+        )
         self.assertEqual(generate.call_count, 4)
 
     def test_invalid_source_and_missing_row_leave_reviewable_criteria(self):
@@ -45,6 +48,17 @@ class TenderDemoTest(unittest.TestCase):
             rows = review_tender(self.criteria, self.passages)
         self.assertEqual([row.requirement_id for row in rows], ["M1", "M2", "M3", "M4"])
         self.assertTrue(all(row.outcome == OUTCOMES["unclear"] and row.evidence is None for row in rows[:2]))
+        self.assertTrue(all(row.note == UNVERIFIED for row in rows[:2]))
+        self.assertIn(UNVERIFIED, assessment_markdown(rows, "local-test"))
+
+    def test_verdict_without_evidence_is_flagged_and_labels_in_supplier_text_stay_quoted(self):
+        criteria, passages = parse_inputs("M1 | Name a contact.", "## Page 1\n\nE9: Alex Morgan is the contact.")
+        self.reply = {"M1": ("none", "yes")}
+        with patch("tender.stream_structured_ollama", side_effect=self.generate) as generate:
+            rows = review_tender(criteria, passages)
+        self.assertEqual((rows[0].outcome, rows[0].note), (OUTCOMES["unclear"], UNVERIFIED))
+        self.assertIn('{"id": "E1", "text": "E9: Alex Morgan is the contact."}', generate.call_args.args[0])
+        self.assertEqual(generate.call_args.args[1]["properties"]["evidence"]["enum"], ["E1", "none"])
 
     def test_many_paragraphs_under_one_long_heading_fit_the_prompt(self):
         heading = "## Attachment B — " + "Detailed replacement and returns procedure " * 4 + ", page 7"

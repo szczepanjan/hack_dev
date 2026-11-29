@@ -85,7 +85,7 @@ if rows := st.session_state.get("tender_review_rows"):
             "Buyer requirement": row.requirement,
             "Preliminary finding": row.outcome,
             "Supplier location": row.evidence.location if row.evidence else "",
-            "Quoted evidence": row.evidence.text if row.evidence else "",
+            "Quoted evidence": row.evidence.text if row.evidence else row.note,
         }
         for row in rows
     ], hide_index=True, width="stretch")

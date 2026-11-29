@@ -26,6 +26,7 @@ from config import CHROMA_DIR, COLLECTION, DATA_DIR, EMBED_MODEL, OLLAMA_MODEL, 
 from ingest import split_sections
 
 EXACT_PASSAGE_CHARS = 1200
+DSPCR_NAME = r"(?:DSPCR|Defence and Security Public Contracts Regulations(?: 2011)?)"
 
 # Standard compliance areas probed for every document, alongside the document itself,
 # so that gaps (things the document does NOT mention) can still be surfaced.
@@ -131,7 +132,9 @@ class Retriever:
 
         picked: list[Chunk] = self._cited(document)[: max(1, (k + 1) // 3)]
 
-        defcons = self._fuse(vecs, len(doc_pieces), per_query, where={"doc_type": "defcon"})
+        # A document that names the DSPCR is reviewed under it; anything else gets the Procurement Act 2023 regime.
+        regime = {"regime": {"$in": ["dspcr" if re.search(DSPCR_NAME, document, re.I) else "pa2023", "both"]}}
+        defcons = self._fuse(vecs, len(doc_pieces), per_query, where={"$and": [{"doc_type": "defcon"}, regime]})
         files = {c.meta["file"] for c in picked if c.meta.get("doc_type") == "defcon"}
         for c in defcons:
             if len(picked) >= k or len(files) >= min(defcon_slots, k // 3):
@@ -143,7 +146,7 @@ class Retriever:
         per_file: dict[str, int] = {}
         for c in picked:
             per_file[c.meta["file"]] = per_file.get(c.meta["file"], 0) + 1
-        for c in self._fuse(vecs, len(doc_pieces), per_query):
+        for c in self._fuse(vecs, len(doc_pieces), per_query, where=regime):
             if len(picked) >= k:
                 break
             f = c.meta["file"]
@@ -168,7 +171,7 @@ class Retriever:
 
     def _cited(self, document: str) -> list[Chunk]:
         """Chunks for 'regulation N' (when DSPCR is mentioned) and 'DEFCON N' references in the document."""
-        name = r"(?:DSPCR|Defence and Security Public Contracts Regulations(?: 2011)?)"
+        name = DSPCR_NAME
         ref_pattern = r"regulations?\s+(\d+[A-Z]?)\b((?:[ \t]*\([0-9a-z]+\))*)"
         citations = list(re.finditer(rf"\b{name}\s+{ref_pattern}|{ref_pattern}\s+of\s+(?:the\s+)?{name}\b", document, re.I))
         refs = []

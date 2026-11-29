@@ -31,6 +31,18 @@ DSPCR_SKIP_PARTS = {"part-A10", "part-10"}  # consequential amendments / transit
 LEG = "{http://www.legislation.gov.uk/namespaces/legislation}"
 SKIP_TAGS = {"Footnote", "FootnoteRef", "CommentaryRef", "Commentary", "Pnumber", "Title", "Number"}
 
+# --- Current regime (legislation.gov.uk, latest revised versions) -------------
+# (data.xml URL, short name used in section headings, provision word, file slug, regime)
+CURRENT_LAW = [
+    ("https://www.legislation.gov.uk/ukpga/2023/54", "Procurement Act 2023", "section", "procurement_act_2023", "pa2023"),
+    ("https://www.legislation.gov.uk/uksi/2024/692", "Procurement Regulations 2024", "regulation",
+     "procurement_regulations_2024", "pa2023"),
+    # The transitional rules decide which regime a procurement falls under, so they apply to both.
+    ("https://www.legislation.gov.uk/uksi/2024/716", "Procurement Act 2023 Transitional and Saving Regulations 2024",
+     "regulation", "procurement_act_transitional_regulations_2024", "both"),
+]
+PA_GUIDANCE_COLLECTION = "government/collections/procurement-act-2023-guidance-documents"
+
 # --- DEFCONs ----------------------------------------------------------------
 # Current DEFCON texts sit behind the MOD Knowledge in Defence (KiD) login.
 # The last publicly hosted editions were on the MOD Acquisition Operating
@@ -175,6 +187,72 @@ def fetch_dspcr() -> None:
         write(DATA / "dspcr" / f"dspcr_2011_part_{n.zfill(2)}.md", "\n".join(out))
 
 
+def _provisions(parent: ET.Element, name: str, word: str, out: list[str]) -> None:
+    for group in parent.iter(f"{LEG}P1group"):
+        title = group.find(f"{LEG}Title")
+        gtitle = _text(title).strip() if title is not None else ""
+        for p1 in group.findall(f"{LEG}P1"):
+            num = _text(p1.find(f"{LEG}Pnumber")).strip()
+            out += ["", f"## {name} {word} {num} - {gtitle}", ""]
+            lines: list[str] = []
+            for child in p1:
+                if child.tag.replace(LEG, "") == "P1para":
+                    _render_provision(child, 2, lines)
+            out += [ln for ln in lines if ln.strip()]
+
+
+def fetch_current_law() -> None:
+    for url, name, word, slug, regime in CURRENT_LAW:
+        root = ET.fromstring(get(f"{url}/data.xml").content)
+        body = root.find(f".//{LEG}Body")
+        divisions = [(f"part_{p.get('id', '').removeprefix('part-').zfill(2)}",
+                      f"{_text(p.find(f'{LEG}Number')).strip().title()}: {_text(p.find(f'{LEG}Title')).strip()}", p, word, "")
+                     for p in body.findall(f"{LEG}Part")] or [("all", "Regulations", body, word, "")]
+        for sched in root.iter(f"{LEG}Schedule"):
+            number = _text(sched.find(f"{LEG}Number")).strip().title()
+            title = sched.find(f"{LEG}TitleBlock/{LEG}Title")
+            sid = re.sub(r"\W+", "_", number.lower()).strip("_")
+            divisions.append((sid, f"{number}: {_text(title).strip() if title is not None else ''}", sched,
+                              "paragraph", f" {number}"))
+        for sid, title, element, unit, prefix in divisions:
+            out = [
+                front_matter(
+                    title=f"{name} - {title}", source="legislation.gov.uk (latest revised version)", url=url,
+                    doc_type="current_law", regime=regime, licence="Open Government Licence v3.0",
+                ),
+                f"# {name} - {title}",
+            ]
+            _provisions(element, f"{name}{prefix}", unit, out)
+            if not any(line.startswith("## ") for line in out):
+                continue  # tables and amendments carry no numbered provisions
+            out += ["", OGL]
+            write(DATA / "current" / f"{slug}_{sid}.md", "\n".join(out))
+
+
+def fetch_current_guidance() -> None:
+    collection = get(f"https://www.gov.uk/api/content/{PA_GUIDANCE_COLLECTION}").json()
+    for phase in collection["links"]["documents"]:
+        publication = get(f"https://www.gov.uk/api/content{phase['base_path']}").json()
+        for attachment in publication["details"].get("attachments", []):
+            if attachment.get("attachment_type") != "html":
+                continue
+            d = get(f"https://www.gov.uk/api/content{attachment['url']}").json()
+            slug = re.sub(r"\W+", "_", attachment["url"].rsplit("/", 1)[1].removesuffix("-html")).strip("_")
+            md = [
+                front_matter(
+                    title=f"Procurement Act 2023 guidance: {d['title']}", source="GOV.UK (Cabinet Office)",
+                    url=f"https://www.gov.uk{attachment['url']}", updated=d.get("public_updated_at", ""),
+                    doc_type="guidance", regime="pa2023", licence="Open Government Licence v3.0",
+                ),
+                f"# Procurement Act 2023 guidance: {d['title']}",
+                "",
+                html_to_md(d["details"].get("body", "")),
+                "",
+                OGL,
+            ]
+            write(DATA / "current" / f"pa2023_guidance_{slug}.md", "\n".join(md))
+
+
 def pdf_text(content: bytes) -> str:
     reader = PdfReader(io.BytesIO(content))
     text = "\n".join(page.extract_text() or "" for page in reader.pages)
@@ -303,6 +381,7 @@ def fetch_sample_notice() -> None:
 
 
 if __name__ == "__main__":
-    steps = {"dspcr": fetch_dspcr, "defcons": fetch_defcons, "govuk": fetch_govuk, "sample": fetch_sample_notice}
+    steps = {"dspcr": fetch_dspcr, "defcons": fetch_defcons, "govuk": fetch_govuk, "current_law": fetch_current_law,
+             "current_guidance": fetch_current_guidance, "sample": fetch_sample_notice}
     for name in sys.argv[1:] or steps:
         steps[name]()

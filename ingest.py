@@ -86,6 +86,7 @@ def chunk_file(path: Path) -> list[dict]:
                         "url": meta.get("url", ""),
                         "doc_type": meta.get("doc_type", ""),
                         "edition": meta.get("edition", ""),
+                        "regime": meta.get("regime") or ("dspcr" if path.name.startswith("dspcr_") else "both"),
                     },
                 }
             )
