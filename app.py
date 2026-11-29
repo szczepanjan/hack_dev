@@ -20,8 +20,15 @@ def read_upload(f) -> str:
     if f.name.lower().endswith(".pdf"):
         from pypdf import PdfReader
 
-        pages = [p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages]
-        unreadable = [str(i) for i, page in enumerate(pages, 1) if not page.strip()]
+        pages, unreadable = [], []
+        for i, page in enumerate(PdfReader(io.BytesIO(data)).pages, 1):
+            text = page.extract_text() or ""
+            if text.strip():
+                pages.append(text)
+                continue
+            contents = page.get_contents()
+            if page.get("/Annots") or (contents is not None and contents.operations):
+                unreadable.append(str(i))
         if unreadable:
             raise ValueError(f"No extractable text on page(s) {', '.join(unreadable)}. Run OCR or upload the complete text.")
         return "\n".join(pages)
@@ -53,6 +60,8 @@ st.caption("Decision support for procurements governed by the DSPCR. Archived DE
 
 if "doc" not in st.session_state:
     st.session_state.doc = ""
+if "upload_error" not in st.session_state:
+    st.session_state.upload_error = None
 
 c1, c2 = st.columns([1, 1])
 with c1:
@@ -60,6 +69,7 @@ with c1:
     uploaded = (up.name, hashlib.sha256(up.getvalue()).hexdigest()) if up is not None else None
     if uploaded != st.session_state.get("uploaded"):
         st.session_state.uploaded = uploaded
+        st.session_state.upload_error = None
         if up is not None:
             try:
                 text = strip_front_matter(read_upload(up))
@@ -67,13 +77,17 @@ with c1:
                     raise ValueError("No text found. Scanned PDFs need OCR first.")
                 st.session_state.doc = text
             except Exception as e:
-                st.session_state.doc = ""
-                st.error(f"Could not read the upload: {e}")
+                st.session_state.upload_error = f"Could not read the upload: {e}"
 with c2:
     if samples:
         choice = st.selectbox("...or load a sample MOD contract notice", [p.name for p in samples])
         if st.button("Load sample"):
             st.session_state.doc = strip_front_matter((SAMPLE_DIR / choice).read_text(encoding="utf-8"))
+            st.session_state.upload_error = None
+
+upload_error = st.session_state.upload_error
+if upload_error:
+    st.error(f"{upload_error} Your draft is still in the editor. Remove or replace the upload to continue.")
 
 document = st.text_area("Procurement document", key="doc", height=300, placeholder="Paste document text here...")
 
@@ -86,13 +100,14 @@ def show_sources(chunks: list[Chunk]) -> None:
 
 
 basis = (document, k, model, quick)
-if st.session_state.get("report_basis") != basis:
+if upload_error or st.session_state.get("report_basis") != basis:
     for key in ("result", "markdown", "report_basis"):
         st.session_state.pop(key, None)
 
 b1, b2 = st.columns([1, 1])
-run = b1.button("Generate compliance analysis", type="primary", disabled=not (ok and document.strip()))
-preview = b2.button("Preview sources without generation", disabled=not document.strip())
+can_review = bool(document.strip()) and not upload_error
+run = b1.button("Generate compliance analysis", type="primary", disabled=not (ok and can_review))
+preview = b2.button("Preview sources without generation", disabled=not can_review)
 if preview:
     try:
         st.markdown("**Retrieved passages**")

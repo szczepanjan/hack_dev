@@ -22,7 +22,8 @@ import requests
 from chromadb.config import Settings
 from sentence_transformers import SentenceTransformer
 
-from config import CHROMA_DIR, COLLECTION, EMBED_MODEL, OLLAMA_MODEL, OLLAMA_URL, QUERY_PREFIX, QUICK_MODEL
+from config import CHROMA_DIR, COLLECTION, DATA_DIR, EMBED_MODEL, OLLAMA_MODEL, OLLAMA_URL, QUERY_PREFIX, QUICK_MODEL
+from ingest import split_sections
 
 # Standard compliance areas probed for every document, alongside the document itself,
 # so that gaps (things the document does NOT mention) can still be surfaced.
@@ -193,14 +194,18 @@ class Retriever:
                 continue
             candidates.sort(key=lambda row: int(row[0].rsplit("::", 1)[1]))
             markers = re.findall(r"\([0-9a-z]+\)", suffix, re.I)
+            provision = None
             if markers:
-                paragraph = re.compile(rf"^{re.escape(markers[0])}(?:\s|$)", re.M)
-                matches = [row for row in candidates if paragraph.search(row[1].partition("\n\n")[2])]
-                if matches:
-                    candidates = matches
-                elif len(candidates) > 1:
-                    continue
+                provision = _regulation_paragraph(candidates[0][2], markers[0])
+                if provision is None and len(candidates) > 1:
+                    paragraph = re.compile(rf"^{re.escape(markers[0])}(?:\s|$)", re.M)
+                    candidates = [row for row in candidates if paragraph.search(row[1].partition("\n\n")[2])]
+                    if not candidates:
+                        continue
             _, text, meta = candidates[0]
+            if provision is not None:
+                heading = text.partition("\n\n")[0]
+                text = f"{heading}\n\n{provision}"
             if not any(c.text == text for c in out):
                 out.append(Chunk(sid="", text=text, meta=meta, score=1.0))
         for ref in dict.fromkeys(subrefs):
@@ -213,6 +218,22 @@ class Retriever:
                     out.append(Chunk(sid="", text=text, meta=meta, score=1.0))
                     break
         return out
+
+
+def _regulation_paragraph(meta: dict, marker: str) -> str | None:
+    """Read the cited provision from the corpus before it was split into embedding windows."""
+    path = DATA_DIR / "dspcr" / Path(meta["file"]).name
+    if not path.is_file():
+        return None
+    for heading, body in split_sections(path.read_text(encoding="utf-8")):
+        if heading != meta["section"]:
+            continue
+        starts = list(re.finditer(r"^\(\d+\)(?=\s|$)", body, re.M))
+        for index, start in enumerate(starts):
+            if start.group() == marker:
+                end = starts[index + 1].start() if index + 1 < len(starts) else len(body)
+                return body[start.start():end].rstrip()
+    return None
 
 
 def _split_for_queries(text: str, size: int = 700) -> list[str]:
@@ -343,11 +364,15 @@ def build_report(raw: dict, chunks: list[Chunk]) -> tuple[dict, list[str]]:
                     reference=ref, title=title, why_applicable=item["why"], **source,
                 ))
             else:
+                action = item["action"].strip()
                 report["gaps"].append(dict(
-                    gap=item["gap"], requirement=ref, severity=item["severity"], recommendation=item["action"], **source,
+                    gap=item["gap"], requirement=ref, severity=item["severity"], recommendation=action, **source,
                 ))
+                if not action:
+                    warnings.append(f"One gap citing {c.sid} did not include an action and was left off the checklist.")
+                    continue
                 report["checklist"].append(dict(
-                    item=item["action"], reference=ref, evidence_required=item["evidence"], **source,
+                    item=action, reference=ref, evidence_required=item["evidence"], **source,
                 ))
     return report, warnings
 

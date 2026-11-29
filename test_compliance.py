@@ -2,7 +2,9 @@ import json
 import unittest
 from unittest.mock import Mock, patch
 
-from compliance import Chunk, analyse, ollama_status, response_schema, to_markdown
+from compliance import Chunk, Retriever, analyse, build_prompt, ollama_status, response_schema, to_markdown
+from config import DATA_DIR
+from ingest import chunk_file
 
 
 class ComplianceTest(unittest.TestCase):
@@ -47,6 +49,37 @@ class ComplianceTest(unittest.TestCase):
         for section in ("applicable_clauses", "gaps", "checklist"):
             self.assertFalse(result.analysis[section])
         self.assertEqual(len(result.warnings), 2)
+
+    def test_exact_regulation_retrieval_keeps_the_whole_paragraph(self):
+        notice = "The procurement relies on DSPCR Regulation 9(10)."
+        rows = [
+            row for row in chunk_file(DATA_DIR / "dspcr/dspcr_2011_part_01.md")
+            if row["meta"]["section"].startswith("DSPCR Regulation 9 -")
+        ]
+        retriever = Retriever.__new__(Retriever)
+        retriever.col = Mock()
+        retriever.col.get.side_effect = [
+            {"ids": [row["id"] for row in rows], "documents": [row["text"] for row in rows],
+             "metadatas": [row["meta"] for row in rows]},
+            {"documents": [], "metadatas": []},
+        ]
+
+        source, = retriever._cited(notice)
+
+        self.assertIn("£70,778", source.text)
+        self.assertIn("less than 20% of the aggregate value", source.text)
+        self.assertNotIn("(11) Subject to", source.text)
+        self.assertIn("less than 20% of the aggregate value", build_prompt(notice, [source]))
+
+    def test_blank_action_does_not_create_an_empty_checkbox(self):
+        self.raw["gaps"][0]["action"] = " \t\n"
+        with patch("compliance.stream_ollama", return_value=iter([json.dumps(self.raw)])):
+            result = analyse("Procurement notice", self.retriever)
+
+        self.assertEqual(len(result.analysis["gaps"]), 1)
+        self.assertFalse(result.analysis["checklist"])
+        self.assertNotIn("- [ ]", to_markdown(result))
+        self.assertIn("did not include an action", result.warnings[0])
 
     def test_quick_schema_has_a_smaller_budget_and_requires_real_source_ids(self):
         quick = response_schema([self.chunk], True)["properties"]["gaps"]

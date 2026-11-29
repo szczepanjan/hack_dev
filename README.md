@@ -8,6 +8,8 @@ A local RAG tool for procurements governed by the **Defence and Security Public 
 
 Everything runs on your machine: sentence-transformers embeddings, ChromaDB, Ollama. No external LLM APIs, no auth, no fine-tuning.
 
+The public sample demonstrates a review of a buyer-issued contract notice. This version reviews one document at a time. A supplier tender assessment needs the buyer's issued criteria and the supplier's full response, including attachments, with evidence traced to each criterion.
+
 ## Setup
 
 Requires Python 3.10+ and [Ollama](https://ollama.com/download). Start the Ollama desktop app or run `OLLAMA_NO_CLOUD=1 ollama serve` in a separate terminal if Ollama is not already running.
@@ -29,6 +31,8 @@ streamlit run app.py              # http://localhost:8501
 ```
 
 In the app, click **Load sample**, then **Preview sources without generation** or **Generate compliance analysis**. After the report appears, click **Download compliance checklist (.md)**. For PDFs, use a text PDF or run OCR first.
+
+For a quick development check, run `python -m unittest -v` after installing the dependencies. The tests use fixtures and run without Ollama or a built index.
 
 ### CLI
 
