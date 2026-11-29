@@ -114,5 +114,7 @@ def notice_from_pdf(data: bytes) -> Notice:
     end = min((i for i in (body.find(f"\n{heading}") for heading in FIELD_HEADINGS) if i >= 0), default=len(body))
     # The stage is used in headings, so only its letters are kept.
     stage = re.sub(r"[^a-z ]", "", stage.lower()).strip()
-    regime = "dspcr" if re.search(r"Defence and Security Public Contracts Regulations|2009/81", text) else "pa2023"
+    # A Procurement Act notice names the Act in its notice type line, even if its text also cites the older regulations.
+    cites_dspcr = re.search(r"Defence and Security Public Contracts Regulations|2009/81", text)
+    regime = "dspcr" if cites_dspcr and "Procurement Act 2023" not in text else "pa2023"
     return Notice(link.group(1), title, buyer, stage, requirements_from_description(body[:end], wrapped=True), regime)
