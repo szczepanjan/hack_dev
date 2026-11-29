@@ -411,17 +411,17 @@ def stream_structured_ollama(
                 yield piece
 
 
-def build_report(raw: dict, chunks: list[Chunk], document: str | None = None) -> tuple[dict, list[str]]:
+def build_report(raw: dict, chunks: list[Chunk], document: str) -> tuple[dict, list[str]]:
     by_id = {c.sid: c for c in chunks}
     report = {"summary": raw["summary"], "applicable_clauses": [], "gaps": [], "checklist": []}
     warnings: list[str] = []
-    flat = " ".join((document or "").split()).casefold()
+    flat = " ".join(document.split()).casefold()
     for field, label in (("reason", "Reason stated in the document"), ("basis", "Governing basis stated in the document")):
         quote = " ".join(str(raw.get(field, "")).split()).strip("\"'")
         if not quote or quote.rstrip(".").casefold() == "not stated":
             continue
         report["summary"] += f"\n\n**{label}:** “{quote}”"
-        if document is not None and quote.rstrip(".").casefold() not in flat:
+        if quote.rstrip(".").casefold() not in flat:
             warnings.append(f"The quoted {field} is not word for word from the document. Check it against the original.")
     for kind in ("clauses", "gaps"):
         seen: set = set()
@@ -433,16 +433,23 @@ def build_report(raw: dict, chunks: list[Chunk], document: str | None = None) ->
             section = c.meta.get("section") or c.meta.get("title", c.sid)
             ref, _, title = section.partition(" - ")
             source = {"sources": [c.sid]}
-            key = ref if kind == "clauses" else tuple(
-                str(item[field]).strip().casefold() for field in ("source", "gap", "severity", "action", "evidence")
-            )
+            if kind == "clauses":
+                key = ref
+            else:
+                quoted = item.get("claim")
+                claim = " ".join(quoted.split()).strip(" \"'“”.") if isinstance(quoted, str) else ""
+                if not claim:
+                    warnings.append(f"Omitted “{item['gap']}”: no document quote was provided.")
+                    continue
+                if claim.casefold() not in flat:
+                    warnings.append(f"Omitted “{item['gap']}”: the claim it tests (“{claim}”) is not in the document.")
+                    continue
+                key = (claim.casefold(),) + tuple(
+                    str(item[field]).strip().casefold() for field in ("source", "gap", "severity", "action", "evidence")
+                )
             if not key or key in seen:
                 continue
             seen.add(key)
-            claim = " ".join(str(item.get("claim", "")).split()).strip("\"'“”.")
-            if kind == "gaps" and document is not None and claim.casefold() not in flat:
-                warnings.append(f"Omitted “{item['gap']}”: the claim it tests (“{claim}”) is not in the document.")
-                continue
             if kind == "clauses":
                 report["applicable_clauses"].append(dict(
                     reference=ref, title=title, why_applicable=item["why"], **source,
@@ -450,7 +457,8 @@ def build_report(raw: dict, chunks: list[Chunk], document: str | None = None) ->
             else:
                 action = item["action"].strip()
                 report["gaps"].append(dict(
-                    gap=f'{item["gap"]} (Document: “{claim}”)' if claim else item["gap"], requirement=ref, severity=item["severity"], recommendation=action, **source,
+                    gap=f'{item["gap"]} (Document: “{claim}”)', requirement=ref, severity=item["severity"],
+                    recommendation=action, **source,
                 ))
                 if not action:
                     warnings.append(f"One gap citing {c.sid} did not include an action and was left off the checklist.")

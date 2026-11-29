@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import Mock, patch
 
-from compliance import Chunk, Retriever, analyse, build_prompt, ollama_status, response_schema, to_markdown
+from compliance import Chunk, Retriever, analyse, build_prompt, build_report, ollama_status, response_schema, to_markdown
 from config import DATA_DIR
 from ingest import chunk_file
 
@@ -19,7 +19,7 @@ class ComplianceTest(unittest.TestCase):
             "summary": "Negotiated procurement.",
             "clauses": [{"source": "S1", "why": "The notice uses the negotiated procedure."}],
             "gaps": [{
-                "source": "S1", "gap": "Does the award notice state the reasons?", "severity": "High",
+                "claim": "Procurement notice", "source": "S1", "gap": "Does the award notice state the reasons?", "severity": "High",
                 "action": "Check the award notice for reasons.", "evidence": "Published award notice",
             }],
         }
@@ -141,6 +141,7 @@ class ComplianceTest(unittest.TestCase):
         self.assertEqual(response_schema([cited, other], False)["properties"]["clauses"]["items"]["properties"]["source"]["enum"], ["S1"])
         self.raw["basis"] = "It continues to be regulated by the DSPCR under regulation 3(c)."
         self.raw["reason"] = "The supplier holds exclusive rights."
+        self.raw["gaps"][0]["claim"] = "RBSL is the OEM."
         with patch("compliance.stream_ollama", return_value=iter([json.dumps(self.raw)])):
             result = analyse("Notice. It continues to be regulated by the DSPCR under regulation 3(c). RBSL is the OEM.", self.retriever)
         self.assertIn("“It continues to be regulated by the DSPCR under regulation 3(c).”", result.analysis["summary"])
@@ -154,6 +155,28 @@ class ComplianceTest(unittest.TestCase):
         self.assertEqual(len(result.analysis["gaps"]), 1)
         self.assertIn("(Document: “RBSL is the OEM”)", result.analysis["gaps"][0]["gap"])
         self.assertTrue(any("not in the document" in warning for warning in result.warnings))
+
+    def test_blank_claim_cannot_produce_a_flag_or_checklist_item(self):
+        for candidate in ("", "  “  ” ", None):
+            with self.subTest(candidate=candidate):
+                self.raw["gaps"][0]["claim"] = candidate
+                report, warnings = build_report(self.raw, [self.chunk], "Procurement notice")
+                self.assertFalse(report["gaps"])
+                self.assertFalse(report["checklist"])
+                self.assertIn("no document quote", warnings[0])
+
+    def test_deduplication_keeps_distinct_supported_claims(self):
+        gap = self.raw["gaps"][0]
+        self.raw["gaps"] = [dict(gap, claim=claim) for claim in (
+            "exclusive rights", "OEM capability", "technical reasons", "OEM capability",
+        )]
+        report, warnings = build_report(self.raw, [self.chunk], "The notice cites OEM capability and technical reasons.")
+
+        self.assertEqual(len(report["gaps"]), 2)
+        self.assertIn("“OEM capability”", report["gaps"][0]["gap"])
+        self.assertIn("“technical reasons”", report["gaps"][1]["gap"])
+        self.assertEqual(len(report["checklist"]), 2)
+        self.assertEqual(len(warnings), 1)
 
     def test_blank_action_does_not_create_an_empty_checkbox(self):
         self.raw["gaps"][0]["action"] = " \t\n"
