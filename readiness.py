@@ -92,8 +92,8 @@ def applicable_rules(notice: Notice, retriever) -> list[Chunk]:
     """The closest published passage for each supplier question. Passages are looked up, not judged against the draft."""
     questions = [f"What a {notice.stage} notice means for suppliers", *RULE_QUESTIONS]
     vectors = retriever.model.encode([QUERY_PREFIX + q for q in questions], normalize_embeddings=True).tolist()
-    # Find a Tender notices are published under the Procurement Act 2023, so DSPCR 2011 text is left out.
-    found = retriever.col.query(query_embeddings=vectors, n_results=1, where={"regime": {"$in": ["pa2023", "both"]}})
+    # Only the regime the notice was published under is searched, plus documents that apply to both.
+    found = retriever.col.query(query_embeddings=vectors, n_results=1, where={"regime": {"$in": [notice.regime, "both"]}})
     return [
         Chunk(question, texts[0], metas[0])
         for question, texts, metas in zip(questions, found["documents"], found["metadatas"]) if texts

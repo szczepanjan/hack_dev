@@ -23,6 +23,7 @@ class Notice:
     buyer: str
     stage: str
     requirements: dict[str, str]
+    regime: str = "pa2023"  # "dspcr" for notices under the Defence and Security Public Contracts Regulations 2011
 
     @property
     def url(self) -> str:
@@ -83,6 +84,8 @@ def notice_from_release(package: dict) -> Notice:
     return Notice(
         release["id"], tender.get("title", ""), release.get("buyer", {}).get("name", ""),
         ", ".join(release.get("tag", [])), requirements_from_description(tender.get("description", "")),
+        # Find a Tender gives DSPCR notices the legal basis of Directive 2009/81/EC.
+        "dspcr" if tender.get("legalBasis", {}).get("id") == "32009L0081" else "pa2023",
     )
 
 
@@ -111,4 +114,5 @@ def notice_from_pdf(data: bytes) -> Notice:
     end = min((i for i in (body.find(f"\n{heading}") for heading in FIELD_HEADINGS) if i >= 0), default=len(body))
     # The stage is used in headings, so only its letters are kept.
     stage = re.sub(r"[^a-z ]", "", stage.lower()).strip()
-    return Notice(link.group(1), title, buyer, stage, requirements_from_description(body[:end], wrapped=True))
+    regime = "dspcr" if re.search(r"Defence and Security Public Contracts Regulations|2009/81", text) else "pa2023"
+    return Notice(link.group(1), title, buyer, stage, requirements_from_description(body[:end], wrapped=True), regime)

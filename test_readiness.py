@@ -42,6 +42,9 @@ class NoticeTest(unittest.TestCase):
         self.assertEqual(get.call_args.args[0], "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages/019426-2025")
         self.assertEqual(notice.requirements, {"R1": f"{LEAD} 8 x Passenger conveying 4x4.", "R2": f"{LEAD} 1 x Coach."})
         self.assertEqual(notice, notice_from_release(RELEASE))
+        self.assertEqual(notice.regime, "pa2023")
+        legacy = {"releases": [RELEASE["releases"][0] | {"tender": RELEASE["releases"][0]["tender"] | {"legalBasis": {"id": "32009L0081"}}}]}
+        self.assertEqual(notice_from_release(legacy).regime, "dspcr")
 
     def test_only_the_numbered_list_becomes_requirements(self):
         text = "Scope:\n1) Two vans\nwith tow bars.\n2) One coach.\nBids close in May."
