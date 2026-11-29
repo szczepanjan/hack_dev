@@ -12,6 +12,7 @@ import json
 import re
 import time
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Iterator
 from urllib.parse import urlsplit
@@ -95,6 +96,11 @@ def response_schema(chunks: list[Chunk], quick: bool) -> dict:
     )
 
 
+@lru_cache(maxsize=2)
+def embedding_model(name: str) -> SentenceTransformer:
+    return SentenceTransformer(name, local_files_only=True)
+
+
 class Retriever:
     def __init__(self, chroma_dir: Path = CHROMA_DIR, collection: str = COLLECTION, embed_model: str = EMBED_MODEL):
         client = chromadb.PersistentClient(path=str(chroma_dir), settings=Settings(anonymized_telemetry=False))
@@ -102,7 +108,7 @@ class Retriever:
         stored = (self.col.metadata or {}).get("embed_model")
         if stored and stored != embed_model:
             raise RuntimeError(f"Collection was built with {stored}, but EMBED_MODEL is {embed_model}. Re-run ingest.py.")
-        self.model = SentenceTransformer(embed_model, local_files_only=True)
+        self.model = embedding_model(embed_model)
 
     def count(self) -> int:
         return self.col.count()
@@ -159,21 +165,44 @@ class Retriever:
 
     def _cited(self, document: str) -> list[Chunk]:
         """Chunks for 'regulation N' (when DSPCR is mentioned) and 'DEFCON N' references in the document."""
-        refs, subrefs = [], []
-        if re.search(r"DSPCR|Defence and Security Public Contracts Regulations", document, re.I):
-            for m in re.finditer(
-                r"regulations?\s+(\d+[A-Z]?)((?:\([^)]*\))*)\s+of\s+the\s+"
-                r"(?:DSPCR|Defence and Security Public Contracts Regulations 2011)", document, re.I,
-            ):
-                refs.append(f"DSPCR Regulation {m.group(1).upper()} -")
-                if m.group(2):
-                    subrefs.append(f"Regulation {m.group(1).upper()}{m.group(2)}")
-        refs += [f"DEFCON {m.group(1).upper()} -" for m in re.finditer(r"DEFCON\s*(\d+[A-Za-z]?)", document, re.I)]
-        out = []
-        for ref in dict.fromkeys(refs):
-            got = self.col.get(where_document={"$contains": ref}, limit=1, include=["documents", "metadatas"])
-            if got["ids"]:
-                out.append(Chunk(sid="", text=got["documents"][0], meta=got["metadatas"][0], score=1.0))
+        name = r"(?:DSPCR|Defence and Security Public Contracts Regulations(?: 2011)?)"
+        ref_pattern = r"regulations?\s+(\d+[A-Z]?)\b((?:[ \t]*\([0-9a-z]+\))*)"
+        citations = list(re.finditer(rf"\b{name}\s+{ref_pattern}|{ref_pattern}\s+of\s+(?:the\s+)?{name}\b", document, re.I))
+        refs = []
+        subrefs = []
+        for m in citations:
+            reg = (m[1] or m[3]).upper()
+            suffix = re.sub(r"\s+", "", m[2] or m[4] or "")
+            refs.append((f"DSPCR Regulation {reg} -", "regulation", suffix))
+            if suffix:
+                subrefs.append(f"Regulation {reg}{suffix}")
+        refs.extend(
+            (f"DEFCON {m[1].upper()} -", "defcon", "") for m in re.finditer(r"\bDEFCON\s*(\d+[A-Z]?)\b", document, re.I)
+        )
+        out: list[Chunk] = []
+        for ref, doc_type, suffix in dict.fromkeys(refs):
+            got = self.col.get(
+                where={"doc_type": doc_type}, where_document={"$contains": ref},
+                include=["documents", "metadatas"],
+            )
+            candidates = [
+                (cid, text, meta) for cid, text, meta in zip(got["ids"], got["documents"], got["metadatas"])
+                if meta["section"].startswith(ref)
+            ]
+            if not candidates:
+                continue
+            candidates.sort(key=lambda row: int(row[0].rsplit("::", 1)[1]))
+            markers = re.findall(r"\([0-9a-z]+\)", suffix, re.I)
+            if markers:
+                paragraph = re.compile(rf"^{re.escape(markers[0])}(?:\s|$)", re.M)
+                matches = [row for row in candidates if paragraph.search(row[1].partition("\n\n")[2])]
+                if matches:
+                    candidates = matches
+                elif len(candidates) > 1:
+                    continue
+            _, text, meta = candidates[0]
+            if not any(c.text == text for c in out):
+                out.append(Chunk(sid="", text=text, meta=meta, score=1.0))
         for ref in dict.fromkeys(subrefs):
             got = self.col.get(
                 where={"doc_type": "guidance"}, where_document={"$contains": ref},
@@ -294,7 +323,7 @@ def build_report(raw: dict, chunks: list[Chunk]) -> tuple[dict, list[str]]:
     report = {"summary": raw["summary"], "applicable_clauses": [], "gaps": [], "checklist": []}
     warnings: list[str] = []
     for kind in ("clauses", "gaps"):
-        seen: set[str] = set()
+        seen: set = set()
         for item in raw[kind]:
             c = by_id.get(item["source"])
             if c is None:
@@ -303,7 +332,9 @@ def build_report(raw: dict, chunks: list[Chunk]) -> tuple[dict, list[str]]:
             section = c.meta.get("section") or c.meta.get("title", c.sid)
             ref, _, title = section.partition(" - ")
             source = {"sources": [c.sid]}
-            key = ref if kind == "clauses" else re.sub(r"\W+", " ", item["action"].lower()).strip()
+            key = ref if kind == "clauses" else tuple(
+                str(item[field]).strip().casefold() for field in ("source", "gap", "severity", "action", "evidence")
+            )
             if not key or key in seen:
                 continue
             seen.add(key)
