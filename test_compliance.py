@@ -113,6 +113,37 @@ class ComplianceTest(unittest.TestCase):
         source, = retriever._cited(notice)
         return source
 
+    def test_transitional_citation_retrieves_the_saving_provision(self):
+        notice = (
+            "It continues to be regulated by the Defence and Security Public Contracts Regulations 2011 in accordance "
+            "with regulation 3(c) of The Procurement Act 2023 (Commencement No 3 and Transitional and Saving "
+            "Provisions) Regulations 2024."
+        )
+        rows = [
+            row for row in chunk_file(DATA_DIR / "current" / "procurement_act_transitional_regulations_2024_all.md")
+            if " regulation 3 -" in row["meta"]["section"]
+        ]
+        retriever = Retriever.__new__(Retriever)
+        retriever.col = Mock()
+        retriever.col.get.return_value = {"metadatas": [row["meta"] for row in rows]}
+        source, = retriever._cited(notice)
+
+        self.assertEqual(source.score, 1.0)
+        self.assertIn("commence the negotiated procedure without prior publication", source.text)
+
+    def test_report_is_built_on_cited_passages_and_states_the_governing_basis(self):
+        cited = Chunk("S1", "Heading\n\nCited provision text", {"section": "DSPCR Regulation 16 - Negotiated"}, 1.0)
+        other = Chunk("S2", "Heading\n\nUnrelated cyber text", {"section": "Cyber guidance"}, 0.1)
+        prompt = build_prompt("Notice citing regulation 16", [cited, other])
+
+        self.assertIn("Cited provision text", prompt)
+        self.assertNotIn("Unrelated cyber text", prompt)
+        self.assertEqual(response_schema([cited, other], False)["properties"]["clauses"]["items"]["properties"]["source"]["enum"], ["S1"])
+        self.raw["basis"] = "DSPCR 2011 under transitional regulation 3(c)."
+        with patch("compliance.stream_ollama", return_value=iter([json.dumps(self.raw)])):
+            result = analyse("Procurement notice", self.retriever)
+        self.assertIn("transitional regulation 3(c)", result.analysis["summary"])
+
     def test_blank_action_does_not_create_an_empty_checkbox(self):
         self.raw["gaps"][0]["action"] = " \t\n"
         with patch("compliance.stream_ollama", return_value=iter([json.dumps(self.raw)])):
