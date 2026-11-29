@@ -77,6 +77,8 @@ class BidReadinessTest(unittest.TestCase):
             self.assertIn("2 of 4 mandatory requirements evidenced; 1 conflict; 1 missing", shown)
             self.assertIn("not a prediction of the buyer's decision", shown)
             self.assertIn(ACTIONS["Missing"], shown)
+            self.assertNotIn("36 months", shown)
+            self.assertIn("Provide a warranty of at least 36 months on every unit.", [item.value for item in app.text])
             self.assertEqual(len(app.get("download_button")), 1)
             app.text_area[1].set_value("## Page 1\n\nOther draft.").run()
             self.assertFalse(app.get("download_button"))

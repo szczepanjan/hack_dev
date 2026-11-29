@@ -94,7 +94,9 @@ if rows := st.session_state.get("bid_readiness_rows"):
     if todo:
         st.subheader("Before submitting")
         for row in todo:
-            st.markdown(f"**{row.requirement_id} · {row.status}** — {row.requirement}")
+            st.markdown(f"**{row.requirement_id} · {row.status}**")
+            # Pasted text is shown as plain text so Markdown in it cannot load remote images.
+            st.text(row.requirement)
             if row.evidence:
                 st.text(f"{row.evidence.location}\n{row.evidence.text}")
             st.write(row.action)
