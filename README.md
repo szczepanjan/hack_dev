@@ -8,7 +8,7 @@ A local RAG tool for procurements governed by the **Defence and Security Public 
 
 Everything runs on your machine: sentence-transformers embeddings, ChromaDB, Ollama. No external LLM APIs, no auth, no fine-tuning.
 
-The public sample demonstrates a review of a buyer-issued contract notice. This version reviews one document at a time. A supplier tender assessment needs the buyer's issued criteria and the supplier's full response, including attachments, with evidence traced to each criterion.
+The app has two workflows. The notice review uses the DSPCR corpus to review a single document. **Supplier Tender** compares a short register of mandatory buyer requirements with a separate supplier submission. Its assessment matrix quotes the supplier's text and gives its location for assessor sign-off.
 
 ## Setup
 
@@ -33,6 +33,14 @@ streamlit run app.py              # http://localhost:8501
 In the app, click **Load sample**, then **Preview sources without generation** or **Generate compliance analysis**. After the report appears, click **Download compliance checklist (.md)**. For PDFs, use a text PDF or run OCR first.
 
 For a quick development check, run `python -m unittest -v` after installing the dependencies. The tests use fixtures and run without Ollama or a built index.
+
+### Supplier tender demo
+
+Open **Supplier Tender** in the sidebar, select **Load sample tender and response**, then **Review supplier submission**. The synthetic office-paper tender should show evidence for M1, a potential conflict for M2 (14 business days against a 10-day requirement), no evidence for M3, and cited evidence from Attachment A for M4. Download the matrix under **Download assessment (.md)**.
+
+This demo uses the Standard local model and can run before building the DSPCR index. It accepts up to eight mandatory criteria in `ID | requirement` format and a short pasted supplier response including attachment text, with a combined limit of 4,500 bytes. Use Markdown headings to identify pages or attachments. Scored criteria, full tender documents and institutional policy packs are outside this demo's scope.
+
+For a public tender example, the MOD's opportunity guide points to the Defence Sourcing Portal and Find a Tender. Use the criteria and assessment method in the buyer's issued documents for the specific opportunity. [MOD opportunity guide](https://www.digital.mod.uk/sme-dosbg/find-an-opportunity) · [Cabinet Office tender assessment guidance](https://www.gov.uk/government/publications/procurement-act-2023-guidance-documents-procure-phase/assessing-competitive-tenders-html)
 
 ### CLI
 

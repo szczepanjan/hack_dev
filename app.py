@@ -51,6 +51,7 @@ with st.sidebar:
     st.caption("All inference runs locally. No external LLM APIs are called.")
 
 st.title("📋 Procurement Compliance Doc Generator")
+st.page_link("pages/1_Supplier_Tender.py", label="Review a supplier submission")
 st.write(
     "Paste or upload a UK defence procurement document (contract notice, ITT, SoR). The app retrieves relevant "
     "**DSPCR 2011** regulations, **DEFCONs** and MOD guidance, then a local LLM produces applicable clauses, "

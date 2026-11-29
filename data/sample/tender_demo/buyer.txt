@@ -1,0 +1,4 @@
+M1 | Office paper must contain at least 90% recycled fibre.
+M2 | Deliver the complete order within 10 business days.
+M3 | Provide a signed declaration that the bid remains valid for at least 60 days.
+M4 | Name a contact responsible for arranging replacement of damaged boxes.

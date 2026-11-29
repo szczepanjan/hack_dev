@@ -341,12 +341,23 @@ def ollama_status(url: str = OLLAMA_URL, model: str = OLLAMA_MODEL) -> tuple[boo
 
 
 def stream_ollama(prompt: str, chunks: list[Chunk], url: str, model: str, quick: bool) -> Iterator[str]:
+    yield from stream_structured_ollama(
+        prompt, response_schema(chunks, quick), SYSTEM_PROMPT, url, model,
+        num_ctx=4096, num_predict=550 if quick else 850,
+        length_error="Ollama hit the report length limit. Try fewer sources or use Standard mode.",
+    )
+
+
+def stream_structured_ollama(
+    prompt: str, schema: dict, system_prompt: str, url: str, model: str, *,
+    num_ctx: int, num_predict: int, length_error: str,
+) -> Iterator[str]:
     payload = {
         "model": model,
         "stream": True,
-        "format": response_schema(chunks, quick),
-        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}],
-        "options": {"temperature": 0, "num_ctx": 4096, "num_predict": 550 if quick else 850},
+        "format": schema,
+        "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": prompt}],
+        "options": {"temperature": 0, "num_ctx": num_ctx, "num_predict": num_predict},
         "keep_alive": "30m",
     }
     endpoint = _ollama_endpoint(url, model, "/api/chat")
@@ -362,7 +373,7 @@ def stream_ollama(prompt: str, chunks: list[Chunk], url: str, model: str, quick:
                 raise RuntimeError(msg["error"])
             if msg.get("done"):
                 if msg.get("done_reason") == "length":
-                    raise RuntimeError("Ollama hit the report length limit. Try fewer sources or use Standard mode.")
+                    raise RuntimeError(length_error)
                 break
             if piece := msg.get("message", {}).get("content", ""):
                 yield piece
