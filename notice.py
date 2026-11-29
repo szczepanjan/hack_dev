@@ -109,4 +109,6 @@ def notice_from_pdf(data: bytes) -> Notice:
     stage, title, buyer = (header + ["", "", ""])[:3]
     body = text.partition("\nDescription\n")[2]
     end = min((i for i in (body.find(f"\n{heading}") for heading in FIELD_HEADINGS) if i >= 0), default=len(body))
-    return Notice(link.group(1), title, buyer, stage.lower(), requirements_from_description(body[:end], wrapped=True))
+    # The stage is used in headings, so only its letters are kept.
+    stage = re.sub(r"[^a-z ]", "", stage.lower()).strip()
+    return Notice(link.group(1), title, buyer, stage, requirements_from_description(body[:end], wrapped=True))
