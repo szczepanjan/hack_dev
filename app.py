@@ -15,17 +15,16 @@ from config import OLLAMA_MODEL, OLLAMA_URL, QUICK_MODEL, SAMPLE_DIR
 st.set_page_config(page_title="Procurement Compliance Doc Generator", page_icon="📋", layout="wide")
 
 
-@st.cache_resource(show_spinner="Loading embedding model and vector store...")
-def get_retriever() -> Retriever:
-    return Retriever()
-
-
 def read_upload(f) -> str:
     data = f.getvalue()
     if f.name.lower().endswith(".pdf"):
         from pypdf import PdfReader
 
-        return "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages)
+        pages = [p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages]
+        unreadable = [str(i) for i, page in enumerate(pages, 1) if not page.strip()]
+        if unreadable:
+            raise ValueError(f"No extractable text on page(s) {', '.join(unreadable)}. Run OCR or upload the complete text.")
+        return "\n".join(pages)
     return data.decode("utf-8", errors="replace")
 
 
@@ -68,6 +67,7 @@ with c1:
                     raise ValueError("No text found. Scanned PDFs need OCR first.")
                 st.session_state.doc = text
             except Exception as e:
+                st.session_state.doc = ""
                 st.error(f"Could not read the upload: {e}")
 with c2:
     if samples:
@@ -96,7 +96,7 @@ preview = b2.button("Preview sources without generation", disabled=not document.
 if preview:
     try:
         st.markdown("**Retrieved passages**")
-        show_sources(get_retriever().retrieve(document, k=k))
+        show_sources(Retriever().retrieve(document, k=k))
     except Exception as e:
         st.error(f"Could not retrieve passages. Run `python ingest.py` if the index is missing. {e}")
 
@@ -120,7 +120,7 @@ if run:
     try:
         result = analyse(
             document,
-            get_retriever(),
+            Retriever(),
             k=k,
             model=model,
             on_progress=on_progress,
