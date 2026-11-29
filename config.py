@@ -12,5 +12,7 @@ EMBED_MODEL = os.getenv("EMBED_MODEL", "BAAI/bge-small-en-v1.5")
 QUERY_PREFIX = os.getenv("EMBED_QUERY_PREFIX", "Represent this sentence for searching relevant passages: ")
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.1:8b")
+# Custom model with the checker instructions and compliance checklist built in (scripts/build_model.py).
+BUILT_IN_MODEL = "bidready-defence"
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", BUILT_IN_MODEL)
 QUICK_MODEL = "llama3.2:3b"

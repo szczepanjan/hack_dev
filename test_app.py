@@ -6,7 +6,7 @@ from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 from streamlit.testing.v1 import AppTest
 
-from compliance import Result
+from compliance import Chunk, Result
 
 
 def pdf_upload(*pages: bytes | None) -> io.BytesIO:
@@ -85,3 +85,33 @@ class UploadTest(unittest.TestCase):
         self.app.run()
         self.assertIn("No text found", self.app.error[0].value)
         self.assertTrue(self.button("Check document").proto.disabled)
+
+    def test_notice_review_shows_flags_citations_and_report_download(self):
+        self.app.run()
+        self.button("Load sample MOD notice").click().run()
+        self.assertIn("CRARRV", self.app.text_area[0].value)
+        source = Chunk("S1", "The cited regulation text", {"section": "DSPCR Regulation 16"})
+        result = Result(
+            "Sample MOD notice", [source],
+            {
+                "summary": "A sample review.",
+                "applicable_clauses": [],
+                "gaps": [{
+                    "gap": "Can the buyer show <OEM evidence>?",
+                    "requirement": "DSPCR Regulation 16",
+                    "severity": "High",
+                    "recommendation": "Check the procurement file.",
+                    "sources": ["S1"],
+                }],
+                "checklist": [],
+            },
+            "test", 0,
+        )
+        with patch("compliance.Retriever"), patch("compliance.analyse", return_value=result):
+            self.button("Check document").click().run()
+
+        self.assertFalse(self.app.exception)
+        self.assertEqual(self.app.subheader[0].value, "1 flag")
+        self.assertTrue(any("&lt;OEM evidence&gt;" in block.value for block in self.app.get("html")))
+        self.assertEqual(self.app.text[0].value, source.text)
+        self.assertEqual(len(self.app.get("download_button")), 1)

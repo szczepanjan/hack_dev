@@ -4,3 +4,46 @@ fileWatcherType = "none"
 
 [browser]
 gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+showSidebarNavigation = false
+
+[theme]
+# Operator design system. Shared type and shape; colours per theme below. The app follows the OS setting.
+baseRadius = "2px"                    # radius-control (new product token): nearly square
+buttonRadius = "2px"
+baseFontSize = 14                     # ui-body
+headingFontWeights = 400              # size, not weight
+font = "Geist:https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap, Helvetica Neue, Helvetica, Arial, sans-serif"
+codeFont = "Geist Mono:https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap, SFMono-Regular, Menlo, monospace"
+codeFontSize = "13px"
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#2d72d2"              # accent
+backgroundColor = "#f4f6f9"           # surface
+secondaryBackgroundColor = "#ffffff"  # surface-raised
+textColor = "#1e2124"                 # ink
+borderColor = "#d3d8de"               # line
+linkColor = "#215db0"                 # accent-text
+codeBackgroundColor = "#edeff2"       # surface-sunken
+dataframeHeaderBackgroundColor = "#f4f6f9"
+
+[theme.light.sidebar]
+backgroundColor = "#f4f6f9"
+secondaryBackgroundColor = "#ffffff"
+
+[theme.dark]
+primaryColor = "#4c90f0"
+backgroundColor = "#1c2127"
+secondaryBackgroundColor = "#252a31"
+textColor = "#eef0f2"
+borderColor = "#383e47"
+linkColor = "#8abbff"
+codeBackgroundColor = "#0d0f12"
+dataframeHeaderBackgroundColor = "#1c2127"
+
+[theme.dark.sidebar]
+backgroundColor = "#1c2127"
+secondaryBackgroundColor = "#252a31"

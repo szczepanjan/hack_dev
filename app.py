@@ -9,10 +9,11 @@ import time
 
 import streamlit as st
 
+import ui
 from compliance import Retriever, analyse, ollama_status, to_markdown
 from config import OLLAMA_MODEL, OLLAMA_URL, SAMPLE_DIR
 
-st.set_page_config(page_title="Procurement compliance check", page_icon="📋")
+ui.setup("Notice Review", ":material/gavel:")
 
 
 def read_upload(f) -> str:
@@ -44,10 +45,12 @@ samples = sorted(SAMPLE_DIR.glob("*.md"))
 quick, model, k = False, OLLAMA_MODEL, 8
 ok, msg = ollama_status(OLLAMA_URL, model)
 
-st.title("Procurement compliance check")
-st.caption(
-    "Paste a procurement document. A local model flags issues against the UK procurement regulations held on "
-    "this machine. Decision support only; nothing leaves this computer."
+ui.sidebar(ok, model)
+ui.navbar(["Compliance workspace", "Notice review"], ok, model)
+ui.header(
+    "Compliance workspace / Notice review", "Notice review",
+    "Check a procurement document against the UK regulations held on this machine. This is decision support; "
+    "the document is not sent to an external service.",
 )
 if not ok:
     st.error(msg)
@@ -73,12 +76,9 @@ with c1:
             except Exception as e:
                 st.session_state.upload_error = f"Could not read the upload: {e}"
 with c2:
-    if samples:
-        choice = samples[0].name
-        st.write("")
-        if st.button("Load sample MOD notice"):
-            st.session_state.doc = strip_front_matter((SAMPLE_DIR / choice).read_text(encoding="utf-8"))
-            st.session_state.upload_error = None
+    if samples and st.button("Load sample MOD notice"):
+        st.session_state.doc = strip_front_matter(samples[0].read_text(encoding="utf-8"))
+        st.session_state.upload_error = None
 
 upload_error = st.session_state.upload_error
 if upload_error:
@@ -106,7 +106,7 @@ if run:
 
     def on_progress(stage: str, n: int) -> None:
         if stage == "retrieved":
-            status.update(label="Checking the document against them (about a minute)...")
+            status.update(label=f"Checking the document against {n} passages")
         else:
             progress.write(f"{time.monotonic() - t0:.0f}s elapsed")
 
@@ -129,27 +129,26 @@ if run:
 
 result = st.session_state.get("result")
 if result:
-    order = {"High": 0, "Medium": 1, "Low": 2}
-    icon = {"High": "🔴", "Medium": "🟠", "Low": "🟡"}
-    flags = sorted(result.analysis["gaps"], key=lambda g: order.get(g.get("severity"), 3))
+    levels = {"High": (0, "fail"), "Medium": (1, "warn"), "Low": (2, "idle")}
+    flags = sorted(result.analysis["gaps"], key=lambda g: levels.get(g.get("severity"), (3, "idle"))[0])
     by_id = {c.sid: c for c in result.chunks}
     st.subheader(f"{len(flags)} flag{'' if len(flags) == 1 else 's'}")
     if not flags:
         st.write("No issues were flagged. This is not confirmation that the document is compliant.")
     for g in flags:
         with st.container(border=True):
-            st.markdown(f"{icon.get(g.get('severity'), '')} **{g.get('severity')}** · {g.get('gap')}")
-            st.markdown(f"**Regulation:** {g.get('requirement')}  \n**To do:** {g.get('recommendation')}")
+            severity = g["severity"]
+            st.html(ui.pill(severity, levels.get(severity, (3, "idle"))[1]))
+            ui.fields([("Issue", g["gap"]), ("Regulation", g["requirement"]), ("To do", g["recommendation"])])
             for sid in g.get("sources", []):
+                c = by_id[sid]
                 with st.expander("Regulation text"):
-                    c = by_id[sid]
-                    if c.meta.get("url"):
-                        st.markdown(f"[View source]({c.meta['url']})")
+                    ui.fields([("Section", c.meta.get("section", ""))],
+                              link=("Open source", c.meta.get("url", "")))
                     st.text(c.text)
     if result.warnings:
         with st.expander(f"Notes on this check ({len(result.warnings)})"):
-            for w in result.warnings:
-                st.write(f"- {w}")
+            st.dataframe([{"Limitation": w} for w in result.warnings], hide_index=True, width="stretch")
 
     st.download_button(
         "Download full report (.md)",

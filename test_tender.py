@@ -5,7 +5,7 @@ from unittest.mock import patch
 from streamlit.testing.v1 import AppTest
 
 from config import SAMPLE_DIR
-from tender import OUTCOMES, UNVERIFIED, assessment_markdown, parse_inputs, review_tender
+from tender import OUTCOMES, SYSTEM, UNVERIFIED, assessment_markdown, parse_inputs, review_tender
 
 
 class TenderDemoTest(unittest.TestCase):
@@ -95,3 +95,13 @@ class TenderDemoTest(unittest.TestCase):
             self.assertEqual(len(app.get("download_button")), 1)
             app.text_area[0].set_value("M1 | Other requirement").run()
             self.assertFalse(app.get("download_button"))
+
+
+class BuiltInModelTest(unittest.TestCase):
+    def test_built_in_model_gets_no_system_message_so_its_checklist_is_kept(self):
+        criteria, passages = parse_inputs("C1 | No exclusion grounds apply.", "## Declarations\n\nNone apply.")
+        reply = json.dumps({"evidence": "E1", "requires": "", "offers": "", "meets": "yes"})
+        for model, expected in (("bidready-defence", ""), ("llama3.1:8b", SYSTEM)):
+            with patch("tender.stream_structured_ollama", return_value=iter([reply])) as generate:
+                review_tender(criteria, passages, model=model)
+            self.assertEqual(generate.call_args.args[2], expected)
