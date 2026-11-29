@@ -15,7 +15,8 @@ demo = SAMPLE_DIR / "bid_readiness"
 st.session_state.setdefault("bid_draft", "")
 
 
-def load(read) -> None:
+def load(read, from_upload: bool = False) -> None:
+    st.session_state.bid_from_upload = from_upload
     try:
         st.session_state.bid_notice = read()
     except Exception as error:
@@ -23,17 +24,22 @@ def load(read) -> None:
         st.error(f"The notice could not be read. {error}")
 
 
+def uploaded() -> None:
+    """Runs only when the supplier adds or removes a PDF, not when the page is reopened."""
+    if upload := st.session_state.bid_upload:
+        load(lambda: notice_from_pdf(upload.getvalue()), from_upload=True)
+    elif st.session_state.get("bid_from_upload"):
+        st.session_state.pop("bid_notice", None)
+
+
 st.subheader("1. Buyer's notice")
 link, fetch = st.columns([4, 1], vertical_alignment="bottom")
 source = link.text_input("Find a Tender notice link or ID", placeholder="https://www.find-tender.service.gov.uk/Notice/019426-2025")
 if fetch.button("Get requirements", disabled=not source.strip()):
     load(lambda: fetch_notice(source))
-upload = st.file_uploader("or upload the notice PDF downloaded from Find a Tender", type="pdf")
-if not upload and st.session_state.pop("bid_pdf", None):
-    st.session_state.pop("bid_notice", None)
-if upload and st.session_state.get("bid_pdf") != upload.file_id:
-    st.session_state.bid_pdf = upload.file_id
-    load(lambda: notice_from_pdf(upload.getvalue()))
+st.file_uploader(
+    "or upload the notice PDF downloaded from Find a Tender", type="pdf", key="bid_upload", on_change=uploaded,
+)
 if st.button("Load sample notice and draft"):
     load(lambda: notice_from_pdf((demo / "find_a_tender_019426-2025.pdf").read_bytes()))
     st.session_state.bid_draft = (demo / "draft.md").read_text(encoding="utf-8")
