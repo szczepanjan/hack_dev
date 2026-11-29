@@ -1,78 +1,87 @@
-# hack_dev — Procurement Compliance Doc Generator
+# Bid Readiness: on-device procurement compliance checks
 
-A local RAG tool for procurements governed by the **Defence and Security Public Contracts Regulations 2011** (DSPCR). Paste or upload a procurement document to retrieve DSPCR regulations, DEFCON clauses and MOD guidance from a local ChromaDB index. **Ollama** (`llama3.1:8b` by default) generates a review with:
+A tool that checks UK defence procurement documents against published procurement rules, using a language model that runs on your own computer. Bid text is never sent to a hosted AI service.
 
-- **(a)** applicable compliance clauses,
-- **(b)** a gap analysis of missing items,
-- **(c)** a compliance checklist you can download as Markdown.
+![Bid readiness result for the sample notice](docs/bid_readiness.png)
 
-Everything runs on your machine: sentence-transformers embeddings, ChromaDB, Ollama. No external LLM APIs, no auth, no fine-tuning.
+## What it does
 
-The app has three workflows. The notice review uses the public corpus to review a single document; a document that names the DSPCR is checked against DSPCR material, any other against Procurement Act 2023 material. **Supplier Tender** compares a short register of mandatory buyer requirements with a separate supplier submission. Its assessment matrix quotes the supplier's text and gives its location for assessor sign-off. **Bid Readiness** runs the same check from the supplier's side, on their own draft, before submission.
+| Page | Who it is for | Input | Output |
+|---|---|---|---|
+| **Bid readiness** | A supplier preparing a bid | A Find a Tender notice (link, ID or PDF) and the draft submission PDFs | Each buyer requirement and each relevant compliance rule marked Existing or Missing, with the exact passage it relies on |
+| **Tender review** | A buyer's assessor | Mandatory requirements and a supplier response | A matrix of quoted supplier evidence per requirement, for assessor sign-off |
+| **Notice review** | A buyer's commercial officer | One procurement document | The published clauses that apply, a gap analysis and a checklist |
+
+Every finding quotes its source, so a person can check it. The tool supports a decision; it does not make one, and the bid readiness figure is a count of rows, not a chance of winning.
+
+## How it stays local
+
+- The model is `llama3.1:8b` served by [Ollama](https://ollama.com) on the same machine. The app refuses a non-loopback Ollama address.
+- Search uses a local ChromaDB index and a local embedding model (`BAAI/bge-small-en-v1.5`).
+- The app makes one network call: looking up a public notice on the Find a Tender API when you paste a link or ID. Uploading the notice PDF avoids it.
+- Your browser loads the interface fonts from Google Fonts. No document text is involved.
+- No accounts, no fine-tuning, single user.
 
 ## Setup
 
-Requires Python 3.10+ and [Ollama](https://ollama.com/download). Start the Ollama desktop app or run `OLLAMA_NO_CLOUD=1 ollama serve` in a separate terminal if Ollama is not already running.
+Requires Python 3.10+ and [Ollama](https://ollama.com/download). Start the Ollama desktop app, or run `OLLAMA_NO_CLOUD=1 ollama serve` in a separate terminal.
 
 ```bash
-# 1. Local LLM
-ollama pull llama3.1:8b
-ollama pull llama3.2:3b          # optional: "Quick mode" in the app
+git clone https://github.com/szczepanjan/hack_dev.git && cd hack_dev
 
-# 2. Python deps
-python -m venv .venv && source .venv/bin/activate
+# 1. Python dependencies
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# 3. Build the vector index from data/ (downloads the embedding model the first time)
+# 2. Local model (about 5 GB), then the custom model with the compliance rules built in
+ollama pull llama3.1:8b
+python scripts/build_model.py
+
+# 3. Search index over data/ (downloads the embedding model the first time)
 python ingest.py
 
-# 4. Run the app
+# 4. Run
 streamlit run app.py              # http://localhost:8501
 ```
 
-In the app, click **Load sample**, then **Preview sources without generation** or **Generate compliance analysis**. After the report appears, click **Download compliance checklist (.md)**. For PDFs, use a text PDF or run OCR first.
+`ollama pull llama3.2:3b` is optional and enables **Quick mode** on the Notice review page.
 
-For a quick development check, run `python -m unittest -v` after installing the dependencies. The tests use fixtures and run without Ollama or a built index.
+## Try it
 
-### Supplier tender demo
+**Bid readiness.** Open **Bid readiness** in the sidebar, select **Load sample**, then **Run check**. The sample pairs a real public Ministry of Defence pipeline notice (*British Gurkhas Nepal White Fleet Vehicle Replacement*, 019426-2025) with a synthetic four-document bid from a fictional supplier. The expected result is 8 of 11 requirements existing (R3 single cab offered where dual cab is required, R4 two ambulances where three are required, R11 water tanker not offered) and 11 of 14 relevant compliance rules existing (C03 financial standing, C08 Cyber Security Model and C13 paying subcontractors within 30 days are missing). Select a finding to open the passage it relies on. **Export report (.md)** downloads the result. [DEMO.md](DEMO.md) has a three-minute walkthrough.
 
-Open **Supplier Tender** in the sidebar, select **Load sample tender and response**, then **Review supplier submission**. The synthetic office-paper tender should show evidence for M1, a potential conflict for M2 (14 business days against a 10-day requirement), no evidence for M3, and cited evidence from Attachment A for M4. Download the matrix under **Download assessment (.md)**.
+**Tender review.** Open **Tender review**, select **Load sample**, then **Run review**. The synthetic office-paper tender should show evidence for M1, a potential conflict for M2 (14 business days against a 10-day requirement), no evidence for M3 and evidence from Attachment A for M4.
 
-This demo uses the Standard local model and can run before building the DSPCR index. It accepts up to eight mandatory criteria in `ID | requirement` format and a short pasted supplier response including attachment text, with a combined limit of 4,500 bytes. Use Markdown headings to identify pages or attachments. Scored criteria, full tender documents and institutional policy packs are outside this demo's scope.
+**Notice review.** On the first page, select **Load sample** to load a real MOD contract notice (*CRARRV Brake Light Kits*), then **Run analysis**. **Preview sources** shows the retrieved passages without running the model.
 
-### Bid readiness demo (for prospective suppliers)
+Speed depends on the machine: the bid readiness sample (25 checks) took about 80 seconds on an Apple-silicon Mac and about 3.5 minutes on an 8-core Linux machine with no GPU. The first run after starting Ollama is slower.
 
-Open **Bid Readiness** in the sidebar. The buyer's requirements come from the public notice itself, not from typed text:
-
-- paste a Find a Tender link or notice ID (for example `https://www.find-tender.service.gov.uk/Notice/019426-2025`) and select **Get requirements**, which downloads that one notice from the official Find a Tender API; or
-- upload the notice PDF downloaded from Find a Tender, which is read on this machine with no network call.
-
-Each numbered item in the notice's Description becomes one requirement, in the buyer's own words. Then paste your draft and select **Check my draft**. The result is a table with one row per requirement: its status (Met, Conflict, Unclear, Missing) and where in your draft the evidence is. Select a row to see the requirement and both **document references**:
-
-- **Buyer:** the notice ID, the Description field and the item number.
-- **Yours:** the section or attachment heading and paragraph of your draft, with the exact quote. Label each section with a Markdown heading such as `## Annex A — After-sales support`; the headings become the references.
-- if not met, a one-line fix.
-
-The line at the top (for example "7 of 11 requirements existing in your draft; 4 missing") is a count of the rows. It is not a prediction of the buyer's decision. Each row is labelled Existing or Missing, with a short note on why a row is missing. The suggestions are fixed wording chosen by status, not model output. Select a row and open the buyer's notice or your draft to see the cited passage highlighted in the full document. The page reuses the Supplier Tender check (`tender.py`). Only the public notice is downloaded; the draft is never sent anywhere but the local model.
-
-Under the notice, **Published rules that may apply** shows one passage for each of five supplier questions (what this notice type means, defence and security contracts, conditions of participation, exclusion grounds, how tenders are assessed). The passages come from the same local corpus as the notice review (Procurement Act 2023, its guidance, published MOD pages and historic public DEFCONs), each with its source title, section and web address, and they are included in the download. They are looked up by similarity and are not checked against the draft. This needs `python ingest.py` to have been run.
-
-Limits: only notices whose Description contains a numbered list are read, up to 12 items; other notice fields and tender documents held on other portals (such as the Defence Sourcing Portal, which needs a supplier login) are not read. **Load sample notice and draft** uses the public pipeline notice 019426-2025 in `data/sample/bid_readiness/` with a synthetic draft from a fictional supplier. The submission can be several documents (one tab each). The `bidready-defence` model has 22 compliance rules built in, each linked to its published source; the page checks only those relevant to the notice and the submission and lists the rest with the reason they were left out. Click any finding to open the exact passage in the submission, the buyer's notice or the rule. Build the model once with `python scripts/build_model.py` after `ollama pull llama3.1:8b`. The sample is a four-document bid from a fictional supplier: requirements 8 existing / 3 missing (R3 single cab offered, dual cab required; R4 2 ambulances, 3 required; R11 water tanker not found) and compliance 11 of 14 relevant rules existing, 3 missing (C03 financial standing, C08 Cyber Security Model, C13 paying subcontractors in 30 days); 8 rules are not relevant. A pipeline notice states scope, not final tender criteria.
-
-### CLI
+### Command line
 
 ```bash
-# Retrieval only: check which passages a document pulls in without using the LLM
+# Retrieval only: which passages a document pulls in, without the model
 python compliance.py data/sample/mod_contract_notice_crarrv_brake_lights.md --retrieve-only
 
-# Full run: writes the Markdown checklist
+# Full notice review, written as Markdown
 python compliance.py data/sample/mod_contract_notice_crarrv_brake_lights.md -o outputs/checklist.md
-python compliance.py data/sample/mod_contract_notice_crarrv_brake_lights.md --quick -o outputs/quick-checklist.md
 ```
 
-### Performance
+### Tests
 
-The app shows retrieved passages before the report is ready. **Quick mode** uses `llama3.2:3b`, fewer passages and a shorter report; **Standard** uses `llama3.1:8b` for a broader review. CPU inference time varies by machine. The selected model stays warm for up to 30 minutes after generation.
+```bash
+python -m unittest
+```
+
+The tests stub the model and the index, so they need neither Ollama nor `ingest.py`.
+
+## Limits
+
+- The local model can cite a similar passage for the wrong requirement. Check the quoted passage before relying on a finding.
+- Bid readiness reads one numbered list from the notice Description, up to 12 items. Tender documents on portals that need a login, such as the Defence Sourcing Portal, are not read.
+- Tender review takes pasted text: up to 8 requirements and 4,500 bytes across both inputs.
+- PDFs must contain text; run OCR on scans first.
+- The rule library is public material only. It does not include the MOD Commercial Toolkit, current DEFCONs or internal policy, and the tool is not connected to any MOD system.
+- All sample bids and suppliers are fictional. The notices are real and public.
 
 ## How it works
 
@@ -82,7 +91,10 @@ The app shows retrieved passages before the report is ready. **Quick mode** uses
 | Ingest | `ingest.py` | Splits documents on headings, then into ~1200-char windows with 200-char overlap. Embeds with `BAAI/bge-small-en-v1.5` and stores in `chroma_db/`. `data/sample/` is excluded. |
 | Retrieve | `compliance.py` | Hybrid retrieval: (1) exact lookup of regulations and DEFCONs the document cites by number, (2) reserved slots for DEFCON clauses, (3) multi-query semantic search (document pieces plus standard compliance topics) fused with reciprocal rank fusion. |
 | Generate | `compliance.py` | One structured Ollama call. The model cites retrieved passage IDs; the app takes reference names from source metadata and builds the checklist directly from the gap actions and evidence. Citation presence does not prove that a finding is correct. |
-| UI | `app.py` | Streamlit: paste or upload (.txt/.md/.pdf), view the sources, see results in tabs, download the Markdown checklist. |
+| UI | `app.py`, `pages/`, `ui.py` | Streamlit: three pages sharing one look (`ui.py`). |
+| Tender check | `tender.py` | One local model call per requirement. The answer must cite a passage ID from the submission; the app quotes that passage itself, and an answer with no valid passage is shown as needing review. |
+| Bid readiness | `notice.py`, `readiness.py`, `checklist.py`, `pdfdoc.py` | Reads requirements from a Find a Tender notice, picks the compliance rules that apply, reads the submission PDFs and runs the tender check from the supplier's side. |
+| Model | `scripts/build_model.py` → `model/Modelfile` | Builds `bidready-defence`: `llama3.1:8b` with the checker instructions and the 22 compliance rules in its system prompt. It is not fine-tuned. |
 
 Settings can be overridden with environment variables: `OLLAMA_URL` (loopback only), `OLLAMA_MODEL` (local models only), `EMBED_MODEL`, `CHROMA_DIR` (see `config.py`). Once models are downloaded and the corpus is indexed, processing can run offline.
 
