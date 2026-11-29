@@ -15,11 +15,18 @@ class TenderDemoTest(unittest.TestCase):
             (demo / "buyer.txt").read_text(),
             (demo / "supplier.md").read_text().replace("\n\n", "\r\n\r\n\r\n\r\n"),
         )
-        self.reply = {"M1": ["supports", "E1"], "M2": ["conflicts", "E2"], "M3": ["missing", "none"],
-                      "M4": ["supports", "E4"]}
+        self.reply = {"M1": ("E1", "yes"), "M2": ("E2", "no"), "M3": ("none", "no"), "M4": ("E4", "yes")}
+
+    def generate(self, prompt, *args, **kwargs):
+        """Answer the single requirement named at the end of the prompt, as the local model would."""
+        key = prompt.rpartition("REQUIREMENT ")[2].partition(":")[0]
+        if key not in self.reply:
+            return iter(["not json"])
+        evidence, meets = self.reply[key]
+        return iter([json.dumps({"evidence": evidence, "requires": "", "offers": "", "meets": meets})])
 
     def test_assessment_uses_exact_quotes_and_attachment_location(self):
-        with patch("tender.stream_structured_ollama", return_value=iter([json.dumps(self.reply)])) as generate:
+        with patch("tender.stream_structured_ollama", side_effect=self.generate) as generate:
             rows = review_tender(self.criteria, self.passages)
 
         self.assertEqual([row.outcome for row in rows], [OUTCOMES[k] for k in ("supports", "conflicts", "missing", "supports")])
@@ -28,19 +35,30 @@ class TenderDemoTest(unittest.TestCase):
         self.assertIn("Attachment A", rows[3].evidence.location)
         self.assertIn("14 business days", assessment_markdown(rows, "local-test"))
         self.assertIn("Alex Morgan", generate.call_args.args[0])
-        self.assertIn("Attachment A — Replacement procedure, page 4", generate.call_args.args[0])
+        self.assertIn("[Attachment A — Replacement procedure, page 4]\nE4: Alex Morgan", generate.call_args.args[0])
+        self.assertEqual(generate.call_count, 4)
 
     def test_invalid_source_and_missing_row_leave_reviewable_criteria(self):
-        self.reply["M1"] = ["supports", "E99"]
+        self.reply["M1"] = ("E99", "yes")
         del self.reply["M2"]
-        with patch("tender.stream_structured_ollama", return_value=iter([json.dumps(self.reply)])):
+        with patch("tender.stream_structured_ollama", side_effect=self.generate):
             rows = review_tender(self.criteria, self.passages)
         self.assertEqual([row.requirement_id for row in rows], ["M1", "M2", "M3", "M4"])
         self.assertTrue(all(row.outcome == OUTCOMES["unclear"] and row.evidence is None for row in rows[:2]))
 
+    def test_many_paragraphs_under_one_long_heading_fit_the_prompt(self):
+        heading = "## Attachment B — " + "Detailed replacement and returns procedure " * 4 + ", page 7"
+        submission = heading + "\n\n" + "\n\n".join(f"Item {i} ok." for i in range(1, 200))
+        criteria, passages = parse_inputs("M1 | Name a contact.", submission)
+        self.reply = {"M1": ("E199", "partly")}
+        with patch("tender.stream_structured_ollama", side_effect=self.generate) as generate:
+            rows = review_tender(criteria, passages)
+        self.assertEqual(rows[0].evidence.text, "Item 199 ok.")
+        self.assertEqual(generate.call_args.args[0].count("Detailed replacement"), 4)
+
     def test_demo_page_clears_report_when_criteria_change(self):
         with patch("compliance.ollama_status", return_value=(True, "Ollama is ready")), patch(
-            "tender.stream_structured_ollama", side_effect=lambda *args, **kwargs: iter([json.dumps(self.reply)]),
+            "tender.stream_structured_ollama", side_effect=self.generate,
         ):
             app = AppTest.from_file("pages/1_Supplier_Tender.py").run()
             self.assertTrue(app.button[1].proto.disabled)
