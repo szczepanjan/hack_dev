@@ -38,6 +38,14 @@ class NoticeTest(unittest.TestCase):
         self.assertEqual(notice.requirements, {"R1": f"{LEAD} 8 x Passenger conveying 4x4.", "R2": f"{LEAD} 1 x Coach."})
         self.assertEqual(notice, notice_from_release(RELEASE))
 
+    def test_only_the_numbered_list_becomes_requirements(self):
+        text = "Scope:\n1) Two vans\nwith tow bars.\n2) One coach.\nBids close in May."
+        self.assertEqual(
+            requirements_from_description(text, wrapped=True),
+            {"R1": "Scope: Two vans with tow bars.", "R2": "Scope: One coach."},
+        )
+        self.assertEqual(requirements_from_description("1. A van\nNotes follow."), {"R1": "A van"})
+
     def test_unusable_sources_are_refused(self):
         with self.assertRaises(ValueError):
             notice_id("https://example.com/Notice/abc")

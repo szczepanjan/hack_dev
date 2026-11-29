@@ -39,7 +39,7 @@ def notice_id(source: str) -> str:
     return match.group(1)
 
 
-def requirements_from_description(description: str) -> dict[str, str]:
+def requirements_from_description(description: str, wrapped: bool = False) -> dict[str, str]:
     """Each numbered item of the notice description, in the notice's own words, prefixed by the list's lead-in."""
     lines = [line.strip() for line in description.splitlines() if line.strip()]
     items: dict[str, str] = {}
@@ -49,8 +49,10 @@ def requirements_from_description(description: str) -> dict[str, str]:
         if match and int(match.group(1)) == len(items) + 1:
             items[f"R{match.group(1)}"] = match.group(2)
         elif items:
-            # A PDF wraps long items onto the next line.
             last = next(reversed(items))
+            # A PDF wraps long items onto the next line; anything else after the list is not part of it.
+            if not wrapped or items[last].endswith((".", ";", ":")):
+                break
             items[last] = f"{items[last]} {line}"
         else:
             lead = line
@@ -97,4 +99,4 @@ def notice_from_pdf(data: bytes) -> Notice:
     stage, title, buyer = (header + ["", "", ""])[:3]
     body = text.partition("\nDescription\n")[2]
     end = min((i for i in (body.find(f"\n{heading}") for heading in FIELD_HEADINGS) if i >= 0), default=len(body))
-    return Notice(link.group(1), title, buyer, stage.lower(), requirements_from_description(body[:end]))
+    return Notice(link.group(1), title, buyer, stage.lower(), requirements_from_description(body[:end], wrapped=True))
