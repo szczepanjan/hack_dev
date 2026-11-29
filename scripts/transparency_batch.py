@@ -27,7 +27,8 @@ SKIP_KEYS = {"parties", "language", "buyerID", "initiationType", "address", "con
 
 
 def fetch(buyer: str, start: str, end: str) -> list[dict]:
-    url = f"{API}?limit=100&updatedFrom={start}T00:00:00&updatedTo={end}T00:00:00"
+    after = dt.date.fromisoformat(end) + dt.timedelta(days=1)
+    url = f"{API}?limit=100&updatedFrom={start}T00:00:00&updatedTo={after}T00:00:00"
     found = []
     while url:
         r = requests.get(url, timeout=60)
@@ -114,8 +115,9 @@ def facts(rel: dict) -> list[str]:
         if gross is not None:
             out.append(f"Contract {c.get('id')}: published value GBP {gross:,.2f} ({'over' if gross > 5_000_000 else 'not over'} GBP 5m).")
         if kind == "UK7" and signed:
-            out.append(f"Contract {c.get('id')}: signed {signed}, contract details notice published {published} ({(published - signed).days} days later; s.53(1)(b) allows 30, s.53(1)(a) 120 for light touch).")
-        if kind == "UK7" and gross and gross > 5_000_000:
+            limit = "s.87(3) says as soon as reasonably practicable for a notifiable below-threshold contract" if below_threshold(rel) else "s.53(1)(b) allows 30, s.53(1)(a) 120 for light touch"
+            out.append(f"Contract {c.get('id')}: signed {signed}, contract details notice published {published} ({(published - signed).days} days later; {limit}).")
+        if kind == "UK7" and gross and gross > 5_000_000 and not below_threshold(rel):
             kpis = c.get("agreedMetrics") or []
             reason = c.get("noAgreedMetricsRationale")
             out.append(f"Contract {c.get('id')}: {len(kpis)} KPI(s) published in the notice" + (f"; stated reason for none: \"{reason}\"" if reason else "") + " (s.52).")
@@ -144,12 +146,30 @@ DUTIES = {
     "UK1": ["section 93", "regulation 15"],
     "UK2": ["section 17", "regulation 17"],
     "UK3": ["section 15", "regulation 16"],
-    "UK4": ["section 21", "section 54", "regulation 19"],
+    "UK4": ["section 21", "section 54", "regulation 19"],  # regulation 18 for the open procedure
     "UK5": ["section 44", "section 41", "regulation 26"],
     "UK6": ["section 50", "section 51", "regulation 27"],
-    "UK7": ["section 53", "section 52", "regulation 35"],
+    "UK7": ["section 53", "section 52", "regulation 32"],  # regulation 35 for direct awards
     "UK10": ["section 75", "section 77", "regulation 40"],
 }
+
+
+def below_threshold(rel: dict) -> bool:
+    return rel.get("tender", {}).get("aboveThreshold") is False
+
+
+def duties(rel: dict) -> list[str]:
+    kind = notice_for(rel).get("noticeType", "")
+    procedure = (rel.get("tender", {}).get("procurementMethodDetails") or "").lower()
+    if kind == "UK4" and "open" in procedure:
+        return ["section 21", "section 54", "regulation 18"]
+    if kind == "UK7" and below_threshold(rel):
+        return ["section 87", "regulation 36"]
+    if kind == "UK7" and "direct" in procedure:
+        return ["section 53", "section 52", "regulation 35"]
+    return DUTIES.get(kind, [])
+
+
 TRANSPARENCY_PROBES = [
     "what must be published in this notice and when",
     "exemptions from duties to publish: national security and sensitive commercial information",
@@ -168,13 +188,14 @@ Rules:
 - Respond with JSON only, matching the requested schema."""
 
 
-def transparency_review(text: str, kind: str, retriever, model: str):
+def transparency_review(text: str, rel: dict, retriever, model: str):
     """Same index, model, schema and report builder as the notice review, with publication-duty passages."""
     import compliance as c
 
     start = time.monotonic()
+    kind = notice_for(rel).get("noticeType", "")
     picked = []
-    for ref in DUTIES.get(kind, []) + ["section 94"]:
+    for ref in duties(rel) + ["section 94"]:
         got = retriever.col.get(
             where={"$and": [{"doc_type": "current_law"}, {"regime": "pa2023"}]},
             where_document={"$contains": f" {ref} - "}, include=["documents", "metadatas"],
@@ -239,7 +260,7 @@ def run(ids: list[str], out_dir: Path, quick: bool, profile: str = "notice") -> 
         (out_dir / "inputs" / f"{notice_id}.md").write_text(text, encoding="utf-8")
         (out_dir / "inputs" / f"{notice_id}.json").write_text(json.dumps(rel, indent=1), encoding="utf-8")
         if profile == "transparency":
-            result = transparency_review(text, notice_for(rel).get("noticeType", ""), retriever, OLLAMA_MODEL)
+            result = transparency_review(text, rel, retriever, OLLAMA_MODEL)
         else:
             result = analyse(text, retriever, k=5 if quick else 8, model=QUICK_MODEL if quick else OLLAMA_MODEL, quick=quick)
         passages = ["", "## Retrieved passages (verbatim from the local corpus)", ""]
