@@ -44,18 +44,25 @@ def requirements_from_description(description: str, wrapped: bool = False) -> di
     lines = [line.strip() for line in description.splitlines() if line.strip()]
     items: dict[str, str] = {}
     lead = ""
+    pending: list[str] = []
     for line in lines:
         match = re.match(r"(\d{1,2})[.)]\s+(\S.*)", line)
         if match and int(match.group(1)) == len(items) + 1:
-            items[f"R{match.group(1)}"] = match.group(2)
+            # Lines between two numbered items belong to the earlier item.
+            if items and pending:
+                items[last] = " ".join([items[last], *pending])
+            pending = []
+            last = f"R{match.group(1)}"
+            items[last] = match.group(2)
         elif items:
-            last = next(reversed(items))
-            # A PDF wraps long items onto the next line; anything else after the list is not part of it.
-            if not wrapped or items[last].endswith((".", ";", ":")):
-                break
-            items[last] = f"{items[last]} {line}"
+            pending.append(line)
         else:
             lead = line
+    # After the last item, only the rest of a sentence that a PDF wrapped onto the next line is kept.
+    for line in pending if wrapped else []:
+        if items[last].endswith((".", ";", ":")):
+            break
+        items[last] = f"{items[last]} {line}"
     if not items:
         raise ValueError(
             "This notice has no numbered list of requirements in its description. "
