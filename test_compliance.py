@@ -52,9 +52,44 @@ class ComplianceTest(unittest.TestCase):
 
     def test_exact_regulation_retrieval_keeps_the_whole_paragraph(self):
         notice = "The procurement relies on DSPCR Regulation 9(10)."
+        source = self.cited_regulation(notice, 1, 9)
+
+        self.assertIn("£70,778", source.text)
+        self.assertIn("less than 20% of the aggregate value", source.text)
+        self.assertNotIn("(11) Subject to", source.text)
+        self.assertIn("less than 20% of the aggregate value", build_prompt(notice, [source]))
+
+    def test_late_subparagraph_reaches_the_model_with_its_enclosing_context(self):
+        notice = "The procurement relies on DSPCR Regulation 25(2)(m)."
+        source = self.cited_regulation(notice, 4, 25)
+        prompt = build_prompt(notice, [source])
+
+        self.assertIn("(2) The means referred to in paragraph (1)", prompt)
+        self.assertIn("(m) in the case of contracts involving", prompt)
+        self.assertIn("the level of protection required by the contracting authority", prompt)
+        self.assertNotIn("(l) certification by official quality control", prompt)
+
+    def test_letter_suffixed_paragraph_is_distinct_and_resolves_case_insensitively(self):
+        paragraph = self.cited_regulation("DSPCR Regulation 6(3).", 1, 6)
+        amended = self.cited_regulation("DSPCR Regulation 6(3a).", 1, 6)
+
+        self.assertIn("(3) Subject to", paragraph.text)
+        self.assertNotIn("(3A) These Regulations", paragraph.text)
+        self.assertIn("(3A) These Regulations", amended.text)
+        self.assertNotIn("(3B)", amended.text)
+
+    def test_focused_subparagraph_keeps_the_condition_after_the_list(self):
+        with patch("compliance.EXACT_PASSAGE_CHARS", 200):
+            source = self.cited_regulation("DSPCR Regulation 9(10)(a).", 1, 9)
+
+        self.assertIn("(a) £70,778", source.text)
+        self.assertNotIn("(b) £884,720", source.text)
+        self.assertIn("less than 20% of the aggregate value", source.text)
+
+    def cited_regulation(self, notice, part, regulation):
         rows = [
-            row for row in chunk_file(DATA_DIR / "dspcr/dspcr_2011_part_01.md")
-            if row["meta"]["section"].startswith("DSPCR Regulation 9 -")
+            row for row in chunk_file(DATA_DIR / "dspcr" / f"dspcr_2011_part_{part:02}.md")
+            if row["meta"]["section"].startswith(f"DSPCR Regulation {regulation} -")
         ]
         retriever = Retriever.__new__(Retriever)
         retriever.col = Mock()
@@ -63,13 +98,8 @@ class ComplianceTest(unittest.TestCase):
              "metadatas": [row["meta"] for row in rows]},
             {"documents": [], "metadatas": []},
         ]
-
         source, = retriever._cited(notice)
-
-        self.assertIn("£70,778", source.text)
-        self.assertIn("less than 20% of the aggregate value", source.text)
-        self.assertNotIn("(11) Subject to", source.text)
-        self.assertIn("less than 20% of the aggregate value", build_prompt(notice, [source]))
+        return source
 
     def test_blank_action_does_not_create_an_empty_checkbox(self):
         self.raw["gaps"][0]["action"] = " \t\n"

@@ -25,6 +25,8 @@ from sentence_transformers import SentenceTransformer
 from config import CHROMA_DIR, COLLECTION, DATA_DIR, EMBED_MODEL, OLLAMA_MODEL, OLLAMA_URL, QUERY_PREFIX, QUICK_MODEL
 from ingest import split_sections
 
+EXACT_PASSAGE_CHARS = 1200
+
 # Standard compliance areas probed for every document, alongside the document itself,
 # so that gaps (things the document does NOT mention) can still be surfaced.
 TOPIC_PROBES = [
@@ -196,9 +198,9 @@ class Retriever:
             markers = re.findall(r"\([0-9a-z]+\)", suffix, re.I)
             provision = None
             if markers:
-                provision = _regulation_paragraph(candidates[0][2], markers[0])
+                provision = _regulation_paragraph(candidates[0][2], markers)
                 if provision is None and len(candidates) > 1:
-                    paragraph = re.compile(rf"^{re.escape(markers[0])}(?:\s|$)", re.M)
+                    paragraph = re.compile(rf"^{re.escape(markers[0])}(?:\s|$)", re.I | re.M)
                     candidates = [row for row in candidates if paragraph.search(row[1].partition("\n\n")[2])]
                     if not candidates:
                         continue
@@ -220,7 +222,7 @@ class Retriever:
         return out
 
 
-def _regulation_paragraph(meta: dict, marker: str) -> str | None:
+def _regulation_paragraph(meta: dict, markers: list[str]) -> str | None:
     """Read the cited provision from the corpus before it was split into embedding windows."""
     path = DATA_DIR / "dspcr" / Path(meta["file"]).name
     if not path.is_file():
@@ -228,12 +230,37 @@ def _regulation_paragraph(meta: dict, marker: str) -> str | None:
     for heading, body in split_sections(path.read_text(encoding="utf-8")):
         if heading != meta["section"]:
             continue
-        starts = list(re.finditer(r"^\(\d+\)(?=\s|$)", body, re.M))
+        starts = list(re.finditer(r"^\(\d+[A-Z]*\)(?=[ \t]|$)", body, re.I | re.M))
         for index, start in enumerate(starts):
-            if start.group() == marker:
+            if start.group().casefold() == markers[0].casefold():
                 end = starts[index + 1].start() if index + 1 < len(starts) else len(body)
-                return body[start.start():end].rstrip()
+                paragraph = body[start.start():end].rstrip()
+                if len(paragraph) > EXACT_PASSAGE_CHARS and len(markers) > 1:
+                    return _focus_subparagraph(paragraph, markers[1:])
+                return paragraph
     return None
+
+
+def _focus_subparagraph(paragraph: str, markers: list[str]) -> str:
+    """Keep the cited branch of a long provision and its enclosing conditions."""
+    before, after = [], []
+    for depth, marker in enumerate(markers, 1):
+        width = 2 * depth  # the corpus renderer indents each statutory level by two spaces
+        siblings = list(re.finditer(rf"^ {{{width}}}(\([0-9a-z]+\))(?=[ \t]|$)", paragraph, re.I | re.M))
+        for index, sibling in enumerate(siblings):
+            if sibling[1].casefold() != marker.casefold():
+                continue
+            # Unnumbered text at the parent level after the last child can qualify the list.
+            closing = re.compile(rf"^ {{0,{width - 1}}}\S", re.M).search(paragraph, siblings[-1].end())
+            tail = closing.start() if closing else len(paragraph)
+            end = siblings[index + 1].start() if index + 1 < len(siblings) else tail
+            before.append(paragraph[:siblings[0].start()])
+            after.append(paragraph[tail:])
+            paragraph = paragraph[sibling.start():end]
+            break
+        else:
+            break
+    return "".join([*before, paragraph, *reversed(after)]).rstrip()
 
 
 def _split_for_queries(text: str, size: int = 700) -> list[str]:
@@ -258,7 +285,7 @@ def _passage(c: Chunk, max_chars: int) -> str:
 
 def build_prompt(document: str, chunks: list[Chunk], quick: bool = False) -> str:
     max_doc_chars = 3500 if quick else 5000
-    ctx = "\n\n".join(_passage(c, 1200 if c.score == 1.0 else (460 if quick else 650)) for c in chunks)
+    ctx = "\n\n".join(_passage(c, EXACT_PASSAGE_CHARS if c.score == 1.0 else (460 if quick else 650)) for c in chunks)
     doc = document if len(document) <= max_doc_chars else document[:max_doc_chars] + "\n[...truncated...]"
     return f"""CONTEXT (regulations, DEFCONs and MOD guidance):
 {ctx}
