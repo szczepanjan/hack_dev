@@ -90,6 +90,8 @@ def render(rel: dict) -> str:
         f"- **Procedure:** {tender.get('procurementMethodDetails', 'n/a')}",
         f"- **Suppliers:** {', '.join(p['name'] for p in rel.get('parties', []) if 'supplier' in p.get('roles', [])) or 'n/a'}",
     ]
+    for related in rel.get("relatedProcesses", []):
+        head.append(f"- **Related procurement ({', '.join(related.get('relationship', []))}):** {related.get('identifier', 'n/a')}")
     body = []
     # Contract and award data first: the model only sees the first 5,000 characters.
     for section in ("contracts", "awards", "tender", "planning"):
@@ -173,11 +175,11 @@ def duties(rel: dict) -> list[str]:
     if kind == "UK7" and below_threshold(rel):
         return ["section 87", "regulation 36"]
     if kind == "UK7" and "under framework" in procedure:
-        return ["section 53", "section 52", "regulation 34"]
+        return ["section 53", "section 52", "regulation 34", "regulation 32"]
     if kind == "UK7" and (rel.get("tender", {}).get("techniques") or {}).get("hasFrameworkAgreement"):
-        return ["section 53", "section 52", "regulation 33"]
+        return ["section 53", "section 52", "regulation 33", "regulation 32"]
     if kind == "UK7" and "direct" in procedure:
-        return ["section 53", "section 52", "regulation 35"]
+        return ["section 53", "section 52", "regulation 35", "regulation 32"]
     return DUTIES.get(kind, [])
 
 
