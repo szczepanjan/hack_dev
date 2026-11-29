@@ -59,11 +59,12 @@ if notice:
 rules = []
 if notice:
     if st.session_state.get("bid_rules_for") != notice:
+        st.session_state.bid_rules = []
         try:
             st.session_state.bid_rules = applicable_rules(notice, Retriever())
+            st.session_state.bid_rules_for = notice
         except Exception:
-            st.session_state.bid_rules = []
-        st.session_state.bid_rules_for = notice
+            pass  # not indexed yet; looked up again on the next run
     rules = st.session_state.bid_rules
     st.markdown("**Published rules that may apply**")
     st.caption(RULES_NOTE if rules else "The local corpus is not indexed. Run `python ingest.py` to see the published rules.")
