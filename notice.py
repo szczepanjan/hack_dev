@@ -54,6 +54,10 @@ def requirements_from_description(description: str, wrapped: bool = False) -> di
             pending = []
             last = f"R{match.group(1)}"
             items[last] = match.group(2)
+        elif items and match and match.group(1) == "1":
+            # A second numbered list starts here; only the first list is read.
+            pending = []
+            break
         elif items:
             pending.append(line)
         else:
