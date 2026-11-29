@@ -42,9 +42,15 @@ This demo uses the Standard local model and can run before building the DSPCR in
 
 ### Bid readiness demo (for prospective suppliers)
 
-Open **Bid Readiness** in the sidebar, select **Load sample requirements and draft**, then **Check my draft**. A supplier pastes the buyer's mandatory requirements and their own draft response. Each requirement is marked Met, Conflict, Unclear or Missing, with the passage quoted from the draft, and each unmet row says what to add or fix before submitting. Download the result under **Download readiness check (.md)**.
+Open **Bid Readiness** in the sidebar, select **Load sample requirements and draft**, then **Check my draft**. Each requirement gets one card:
 
-The readiness line (for example "2 of 4 mandatory requirements evidenced; 1 conflict; 1 missing") is a count of those rows. It is not a prediction of the buyer's decision or a probability of winning. The page reuses the Supplier Tender check (`tender.py`), so the same input format and limits apply; the advice for unmet rows is fixed wording chosen by status, not model output. The sample in `data/sample/bid_readiness/` is synthetic.
+- a status: Met, Conflict, Unclear or Missing;
+- the **document reference**: the section or attachment heading and paragraph number in your draft, with the passage quoted exactly;
+- for anything not met, a one-line fix.
+
+Label each part of your draft with a Markdown heading (for example `## Annex B — Support contacts`), because those headings become the document references.
+
+The line at the top (for example "2 of 4 mandatory requirements evidenced; 1 conflict; 1 missing") is a count of the cards. It is not a prediction of the buyer's decision. The fixes are fixed wording chosen by status, not model output. The page reuses the Supplier Tender check (`tender.py`), so the same input format and limits apply. The sample in `data/sample/bid_readiness/` is synthetic. Download the result under **Download readiness check (.md)**.
 
 For a public tender example, the MOD's opportunity guide points to the Defence Sourcing Portal and Find a Tender. Use the criteria and assessment method in the buyer's issued documents for the specific opportunity. [MOD opportunity guide](https://www.digital.mod.uk/sme-dosbg/find-an-opportunity) · [Cabinet Office tender assessment guidance](https://www.gov.uk/government/publications/procurement-act-2023-guidance-documents-procure-phase/assessing-competitive-tenders-html)
 

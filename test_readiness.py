@@ -5,7 +5,7 @@ from unittest.mock import patch
 from streamlit.testing.v1 import AppTest
 
 from config import SAMPLE_DIR
-from readiness import ACTIONS, DISCLAIMER, check_readiness, readiness_markdown, readiness_summary
+from readiness import ACTIONS, DISCLAIMER, NO_REFERENCE, check_readiness, readiness_markdown, readiness_summary, reference
 from tender import parse_inputs
 
 
@@ -33,7 +33,8 @@ class BidReadinessTest(unittest.TestCase):
         self.assertEqual([row.action for row in rows], ["", ACTIONS["Conflict"], ACTIONS["Missing"], ""])
         self.assertIn("24-month", rows[1].evidence.text)
         self.assertIsNone(rows[2].evidence)
-        self.assertIn("Annex B", rows[3].evidence.location)
+        self.assertEqual(reference(rows[3]), "Annex B — Support contacts, paragraph 1")
+        self.assertEqual(reference(rows[2]), NO_REFERENCE)
 
     def test_summary_is_a_count_of_the_rows(self):
         rows = self.check()
@@ -58,9 +59,10 @@ class BidReadinessTest(unittest.TestCase):
         self.assertIn(DISCLAIMER, report)
         self.assertIn("not a prediction of the buyer's decision", DISCLAIMER)
         self.assertIn("## M2 — Conflict", report)
-        self.assertIn("The buyer asks: Provide a warranty of at least 36 months on every unit.", report)
+        self.assertIn("**Document reference:** Draft response, section 1 — Specification, paragraph 2", report)
+        self.assertIn(f"**Document reference:** {NO_REFERENCE}", report)
         self.assertIn("> Each unit is covered by a 24-month return-to-base warranty.", report)
-        self.assertEqual(report.count("**Before submitting:**"), 2)
+        self.assertEqual(report.count("**Fix:**"), 2)
         self.assertNotIn("%", report)
 
     def test_page_shows_count_actions_and_download_and_clears_on_edit(self):
@@ -72,13 +74,18 @@ class BidReadinessTest(unittest.TestCase):
             app.button[0].click().run()
             app.button[1].click().run()
             self.assertFalse(app.exception)
-            self.assertEqual(list(app.dataframe[0].value["Status"]), ["Met", "Conflict", "Missing", "Met"])
-            shown = " ".join(item.value for item in [*app.markdown, *app.info])
+            shown = " ".join(item.value for item in [*app.subheader, *app.markdown, *app.caption])
             self.assertIn("2 of 4 mandatory requirements evidenced; 1 conflict; 1 missing", shown)
             self.assertIn("not a prediction of the buyer's decision", shown)
-            self.assertIn(ACTIONS["Missing"], shown)
+            self.assertEqual(shown.count("**Fix:**"), 2)
             self.assertNotIn("36 months", shown)
             self.assertIn("Provide a warranty of at least 36 months on every unit.", [item.value for item in app.text])
+            self.assertEqual([item.value for item in app.code], [
+                "Draft response, section 1 — Specification, paragraph 1\n\n" + self.passages["E1"].text,
+                "Draft response, section 1 — Specification, paragraph 2\n\n" + self.passages["E2"].text,
+                NO_REFERENCE,
+                "Annex B — Support contacts, paragraph 1\n\n" + self.passages["E4"].text,
+            ])
             self.assertEqual(len(app.get("download_button")), 1)
             app.text_area[1].set_value("## Page 1\n\nOther draft.").run()
             self.assertFalse(app.get("download_button"))

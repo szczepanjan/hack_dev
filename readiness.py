@@ -14,29 +14,13 @@ STATUSES = {
     OUTCOMES["unclear"]: "Unclear",
     OUTCOMES["missing"]: "Missing",
 }
-DISCLAIMER = (
-    "This is a count of the rows below, produced by a local model reading your draft. It is not a prediction "
-    "of the buyer's decision and not a probability of winning. The buyer assesses the bid under their own "
-    "published method. Check every row against the quoted passage before relying on it."
-)
+DISCLAIMER = "A count of the rows below. It is not a prediction of the buyer's decision; check each quote yourself."
+NO_REFERENCE = "No passage in your draft covers this."
 ACTIONS = {
-    "Conflict": (
-        "The quoted passage appears to fall short of or contradict this requirement. Change the offer so that "
-        "it satisfies the requirement, then say so in the draft. If you cannot meet it, ask the buyer through "
-        "their clarification route whether the requirement can be varied before you submit."
-    ),
-    "Unclear": (
-        "The quoted passage is ambiguous or covers only part of this requirement. Rewrite it as a plain "
-        "commitment that addresses every part of the requirement, including any number or deadline."
-    ),
-    "Missing": (
-        "No passage in the draft addresses this requirement. Add a statement that commits to it, attach any "
-        "document it asks for, and put it under a heading the buyer can find."
-    ),
-    "Unverified": (
-        "The local model did not return a usable answer for this requirement. Check the draft against it by "
-        "hand, or run the check again."
-    ),
+    "Conflict": "Change this passage so it meets the requirement, or ask the buyer for a clarification.",
+    "Unclear": "Rewrite this passage as a plain commitment covering every part of the requirement.",
+    "Missing": "Add a passage or attachment that addresses this requirement.",
+    "Unverified": "The local model gave no usable answer. Check this requirement by hand.",
 }
 
 
@@ -74,18 +58,20 @@ def readiness_summary(rows: list[ReadinessRow]) -> str:
     return "; ".join(parts)
 
 
+def reference(row: ReadinessRow) -> str:
+    """The section or attachment heading and paragraph of the quoted passage, as written in the draft."""
+    return row.evidence.location.partition(" · ")[2] if row.evidence else NO_REFERENCE
+
+
 def readiness_markdown(rows: list[ReadinessRow], model: str) -> str:
-    parts = [
-        "# Bid readiness check", "", f"Self-check of a draft response · local model `{model}`", "",
-        f"**{readiness_summary(rows)}**", "", DISCLAIMER, "",
-    ]
+    parts = ["# Bid readiness check", "", f"**{readiness_summary(rows)}**", "", DISCLAIMER, "", f"Local model `{model}`", ""]
     for row in rows:
-        parts.extend([f"## {row.requirement_id} — {row.status}", "", f"The buyer asks: {row.requirement}", ""])
+        parts.extend([
+            f"## {row.requirement_id} — {row.status}", "", row.requirement, "",
+            f"**Document reference:** {reference(row)}", "",
+        ])
         if row.evidence:
-            parts.extend([
-                f"Your draft, {row.evidence.location}:", "",
-                *(f"> {line}" for line in row.evidence.text.splitlines()), "",
-            ])
+            parts.extend([*(f"> {line}" for line in row.evidence.text.splitlines()), ""])
         if row.action:
-            parts.extend([f"**Before submitting:** {row.action}", ""])
+            parts.extend([f"**Fix:** {row.action}", ""])
     return "\n".join(parts)

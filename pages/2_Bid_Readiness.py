@@ -4,15 +4,12 @@ import streamlit as st
 
 from compliance import ollama_status
 from config import OLLAMA_MODEL, SAMPLE_DIR
-from readiness import DISCLAIMER, check_readiness, readiness_markdown, readiness_summary
+from readiness import DISCLAIMER, check_readiness, readiness_markdown, readiness_summary, reference
 from tender import parse_inputs
 
 st.set_page_config(page_title="Bid Readiness Check", layout="wide")
 st.title("Bid Readiness Check")
-st.caption(
-    "For prospective suppliers: check your own draft response against the buyer's mandatory requirements "
-    "before you submit. Use the requirements exactly as the buyer issued them."
-)
+st.caption("Check your draft against the buyer's mandatory requirements before you submit.")
 
 demo = SAMPLE_DIR / "bid_readiness"
 
@@ -60,7 +57,7 @@ if st.session_state.get("bid_readiness_basis") != basis:
 with st.sidebar:
     ok, message = ollama_status()
     (st.success if ok else st.error)(message)
-    st.caption("Inference stays in local Ollama. Your draft is not sent anywhere else.")
+    st.caption("Runs on this machine only.")
 
 status = st.empty()
 run = st.button("Check my draft", type="primary", disabled=not (criteria and ok))
@@ -76,30 +73,22 @@ if run:
     except Exception as error:
         status.error(f"The readiness check could not finish. {error}")
 
+COLOURS = {"Met": "green", "Conflict": "red", "Unclear": "orange", "Missing": "red"}
 if rows := st.session_state.get("bid_readiness_rows"):
-    st.subheader("Readiness")
-    st.markdown(f"**{readiness_summary(rows)}**")
-    st.info(DISCLAIMER)
-    st.dataframe([
-        {
-            "ID": row.requirement_id,
-            "Status": row.status,
-            "The buyer asks": row.requirement,
-            "Where in your draft": row.evidence.location if row.evidence else "",
-            "Quoted from your draft": row.evidence.text if row.evidence else "",
-        }
-        for row in rows
-    ], hide_index=True, width="stretch")
-    todo = [row for row in rows if row.action]
-    if todo:
-        st.subheader("Before submitting")
-        for row in todo:
-            st.markdown(f"**{row.requirement_id} · {row.status}**")
+    st.subheader(readiness_summary(rows))
+    st.caption(DISCLAIMER)
+    for row in rows:
+        with st.container(border=True):
+            st.markdown(f"**{row.requirement_id}** · :{COLOURS[row.status]}[**{row.status}**]")
             # Pasted text is shown as plain text so Markdown in it cannot load remote images.
             st.text(row.requirement)
-            if row.evidence:
-                st.text(f"{row.evidence.location}\n{row.evidence.text}")
-            st.write(row.action)
+            st.markdown("**Document reference**")
+            st.code(
+                f"{reference(row)}\n\n{row.evidence.text}" if row.evidence else reference(row),
+                language=None, wrap_lines=True,
+            )
+            if row.action:
+                st.markdown(f"**Fix:** {row.action}")
     st.download_button(
         "Download readiness check (.md)", readiness_markdown(rows, OLLAMA_MODEL),
         file_name="bid_readiness_check.md", mime="text/markdown", on_click="ignore",
