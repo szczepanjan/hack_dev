@@ -86,6 +86,18 @@ class ComplianceTest(unittest.TestCase):
         self.assertNotIn("(b) £884,720", source.text)
         self.assertIn("less than 20% of the aggregate value", source.text)
 
+    def test_nested_citation_keeps_siblings_when_the_enclosing_branch_fits(self):
+        cases = (
+            ("53(3)(b)(i)", 9, 53, ("whichever of the following periods ends first", "(i) 15 days", "(ii) 10 days")),
+            ("25(2)(b)(iii)", 4, 25, ("(i) the value", "(ii) when and where", "(iii) specifying whether")),
+        )
+        for citation, part, regulation, conditions in cases:
+            with self.subTest(citation=citation):
+                notice = f"DSPCR Regulation {citation}."
+                prompt = build_prompt(notice, [self.cited_regulation(notice, part, regulation)])
+                for condition in conditions:
+                    self.assertIn(condition, prompt)
+
     def cited_regulation(self, notice, part, regulation):
         rows = [
             row for row in chunk_file(DATA_DIR / "dspcr" / f"dspcr_2011_part_{part:02}.md")

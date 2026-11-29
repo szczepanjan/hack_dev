@@ -245,6 +245,8 @@ def _focus_subparagraph(paragraph: str, markers: list[str]) -> str:
     """Keep the cited branch of a long provision and its enclosing conditions."""
     before, after = [], []
     for depth, marker in enumerate(markers, 1):
+        if sum(map(len, before)) + len(paragraph) + sum(map(len, after)) <= EXACT_PASSAGE_CHARS:
+            break
         width = 2 * depth  # the corpus renderer indents each statutory level by two spaces
         siblings = list(re.finditer(rf"^ {{{width}}}(\([0-9a-z]+\))(?=[ \t]|$)", paragraph, re.I | re.M))
         for index, sibling in enumerate(siblings):
