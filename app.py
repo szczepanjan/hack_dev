@@ -9,10 +9,10 @@ import time
 
 import streamlit as st
 
-from compliance import Chunk, Retriever, analyse, ollama_status, to_markdown
-from config import OLLAMA_MODEL, OLLAMA_URL, QUICK_MODEL, SAMPLE_DIR
+from compliance import Retriever, analyse, ollama_status, to_markdown
+from config import OLLAMA_MODEL, OLLAMA_URL, SAMPLE_DIR
 
-st.set_page_config(page_title="Procurement Compliance Doc Generator", page_icon="📋", layout="wide")
+st.set_page_config(page_title="Procurement compliance check", page_icon="📋")
 
 
 def read_upload(f) -> str:
@@ -41,23 +41,16 @@ def strip_front_matter(text: str) -> str:
 
 samples = sorted(SAMPLE_DIR.glob("*.md"))
 
-with st.sidebar:
-    st.header("Settings")
-    quick = st.toggle("Quick mode", help="Use a smaller model and generate fewer findings.")
-    model = QUICK_MODEL if quick else OLLAMA_MODEL
-    k = st.slider("Context passages", 4, 10, 5 if quick else 8, key=f"context_{quick}")
-    ok, msg = ollama_status(OLLAMA_URL, model)
-    (st.success if ok else st.error)(msg)
-    st.caption("All inference runs locally. No external LLM APIs are called.")
+quick, model, k = False, OLLAMA_MODEL, 8
+ok, msg = ollama_status(OLLAMA_URL, model)
 
-st.title("📋 Procurement Compliance Doc Generator")
-st.page_link("pages/1_Supplier_Tender.py", label="Review a supplier submission")
-st.write(
-    "Paste or upload a UK defence procurement document (contract notice, ITT, SoR). The app retrieves relevant "
-    "**DSPCR 2011** regulations, **DEFCONs** and MOD guidance, then a local LLM produces applicable clauses, "
-    "a gap analysis and a downloadable compliance checklist."
+st.title("Procurement compliance check")
+st.caption(
+    "Paste a procurement document. A local model flags issues against the UK procurement regulations held on "
+    "this machine. Decision support only; nothing leaves this computer."
 )
-st.caption("Decision support for procurements governed by the DSPCR. Archived DEFCONs may not match the contract.")
+if not ok:
+    st.error(msg)
 
 if "doc" not in st.session_state:
     st.session_state.doc = ""
@@ -81,8 +74,9 @@ with c1:
                 st.session_state.upload_error = f"Could not read the upload: {e}"
 with c2:
     if samples:
-        choice = st.selectbox("...or load a sample MOD contract notice", [p.name for p in samples])
-        if st.button("Load sample"):
+        choice = samples[0].name
+        st.write("")
+        if st.button("Load sample MOD notice"):
             st.session_state.doc = strip_front_matter((SAMPLE_DIR / choice).read_text(encoding="utf-8"))
             st.session_state.upload_error = None
 
@@ -93,48 +87,26 @@ if upload_error:
 # The widget has its own key so the draft survives a visit to another page.
 st.session_state.doc_input = st.session_state.doc
 document = st.text_area(
-    "Procurement document", key="doc_input", height=300, placeholder="Paste document text here...",
+    "Document", key="doc_input", height=260, placeholder="Paste document text here...",
     on_change=lambda: st.session_state.update(doc=st.session_state.doc_input),
 )
-
-def show_sources(chunks: list[Chunk]) -> None:
-    for c in chunks:
-        with st.expander(f"{c.sid}: {c.meta.get('section')}"):
-            if c.meta.get("url"):
-                st.markdown(f"[View source]({c.meta['url']})")
-            st.text(c.text)
-
 
 basis = (document, k, model, quick)
 if upload_error or st.session_state.get("report_basis") != basis:
     for key in ("result", "markdown", "report_basis"):
         st.session_state.pop(key, None)
 
-b1, b2 = st.columns([1, 1])
 can_review = bool(document.strip()) and not upload_error
-run = b1.button("Generate compliance analysis", type="primary", disabled=not (ok and can_review))
-preview = b2.button("Preview sources without generation", disabled=not can_review)
-if preview:
-    try:
-        st.markdown("**Retrieved passages**")
-        show_sources(Retriever().retrieve(document, k=k))
-    except Exception as e:
-        st.error(f"Could not retrieve passages. Run `python ingest.py` if the index is missing. {e}")
+run = st.button("Check document", type="primary", disabled=not (ok and can_review))
 
 if run:
-    status = st.status("Retrieving sources...", expanded=True)
-    live_sources = st.container()
+    status = st.status("Finding the relevant regulations...", expanded=False)
     progress = status.empty()
     t0 = time.monotonic()
 
-    def on_chunks(chunks: list[Chunk]) -> None:
-        with live_sources:
-            st.markdown("**Retrieved passages**")
-            show_sources(chunks)
-
     def on_progress(stage: str, n: int) -> None:
         if stage == "retrieved":
-            status.update(label=f"Generating report from {n} passages...")
+            status.update(label="Checking the document against them (about a minute)...")
         else:
             progress.write(f"{time.monotonic() - t0:.0f}s elapsed")
 
@@ -145,10 +117,8 @@ if run:
             k=k,
             model=model,
             on_progress=on_progress,
-            on_chunks=on_chunks,
             quick=quick,
         )
-        live_sources.empty()
         st.session_state.result = result
         st.session_state.markdown = to_markdown(result)
         st.session_state.report_basis = basis
@@ -159,54 +129,32 @@ if run:
 
 result = st.session_state.get("result")
 if result:
-    a = result.analysis
-    st.subheader("Summary")
-    st.write(a.get("summary", ""))
+    order = {"High": 0, "Medium": 1, "Low": 2}
+    icon = {"High": "🔴", "Medium": "🟠", "Low": "🟡"}
+    flags = sorted(result.analysis["gaps"], key=lambda g: order.get(g.get("severity"), 3))
+    by_id = {c.sid: c for c in result.chunks}
+    st.subheader(f"{len(flags)} flag{'' if len(flags) == 1 else 's'}")
+    if not flags:
+        st.write("No issues were flagged. This is not confirmation that the document is compliant.")
+    for g in flags:
+        with st.container(border=True):
+            st.markdown(f"{icon.get(g.get('severity'), '')} **{g.get('severity')}** · {g.get('gap')}")
+            st.markdown(f"**Regulation:** {g.get('requirement')}  \n**To do:** {g.get('recommendation')}")
+            for sid in g.get("sources", []):
+                with st.expander("Regulation text"):
+                    c = by_id[sid]
+                    if c.meta.get("url"):
+                        st.markdown(f"[View source]({c.meta['url']})")
+                    st.text(c.text)
     if result.warnings:
-        with st.expander(f"Report limitations ({len(result.warnings)})"):
+        with st.expander(f"Notes on this check ({len(result.warnings)})"):
             for w in result.warnings:
                 st.write(f"- {w}")
 
-    tab1, tab2, tab3, tab4 = st.tabs(["(a) Applicable clauses", "(b) Gap analysis", "(c) Checklist", "Sources"])
-    with tab1:
-        st.dataframe(
-            [
-                {
-                    "Reference": c.get("reference"),
-                    "Title": c.get("title"),
-                    "Why it applies": c.get("why_applicable"),
-                    "Sources": ", ".join(c.get("sources", [])),
-                }
-                for c in a["applicable_clauses"]
-            ],
-            width="stretch",
-            hide_index=True,
-        )
-    with tab2:
-        st.dataframe(
-            [
-                {
-                    "Severity": g.get("severity"),
-                    "Gap": g.get("gap"),
-                    "Requirement": g.get("requirement"),
-                    "Recommendation": g.get("recommendation"),
-                    "Sources": ", ".join(g.get("sources", [])),
-                }
-                for g in a["gaps"]
-            ],
-            width="stretch",
-            hide_index=True,
-        )
-    with tab3:
-        st.markdown(st.session_state.markdown)
-    with tab4:
-        show_sources(result.chunks)
-
     st.download_button(
-        "⬇️ Download compliance checklist (.md)",
+        "Download full report (.md)",
         st.session_state.markdown,
         file_name="compliance_checklist.md",
         mime="text/markdown",
-        type="primary",
         on_click="ignore",
     )
