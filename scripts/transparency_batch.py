@@ -141,30 +141,41 @@ def facts(rel: dict) -> list[str]:
 
 
 # Publication duties for each Find a Tender notice type: sections of the Procurement Act 2023 and
-# regulations of the Procurement Regulations 2024, looked up by heading in the local index.
+# regulations of the Procurement Regulations 2024, looked up by heading in the local index. `duties`
+# narrows these by procedure, threshold and framework.
 DUTIES = {
     "UK1": ["section 93", "regulation 15"],
     "UK2": ["section 17", "regulation 17"],
     "UK3": ["section 15", "regulation 16"],
-    "UK4": ["section 21", "section 54", "regulation 19"],  # regulation 18 for the open procedure
+    "UK4": ["section 21", "section 54", "regulation 19"],
     "UK5": ["section 44", "section 41", "regulation 26"],
     "UK6": ["section 50", "section 51", "regulation 27"],
-    "UK7": ["section 53", "section 52", "regulation 32"],  # regulation 35 for direct awards
+    "UK7": ["section 53", "section 52", "regulation 32"],
     "UK10": ["section 75", "section 77", "regulation 40"],
 }
 
 
+def _procedure(rel: dict) -> str:
+    return (rel.get("tender", {}).get("procurementMethodDetails") or "").lower()
+
+
 def below_threshold(rel: dict) -> bool:
-    return rel.get("tender", {}).get("aboveThreshold") is False
+    return rel.get("tender", {}).get("aboveThreshold") is False or _procedure(rel).startswith("below threshold")
 
 
 def duties(rel: dict) -> list[str]:
     kind = notice_for(rel).get("noticeType", "")
-    procedure = (rel.get("tender", {}).get("procurementMethodDetails") or "").lower()
+    procedure = _procedure(rel)
+    if kind == "UK4" and below_threshold(rel):
+        return ["section 87", "regulation 24"]
     if kind == "UK4" and "open" in procedure:
         return ["section 21", "section 54", "regulation 18"]
     if kind == "UK7" and below_threshold(rel):
         return ["section 87", "regulation 36"]
+    if kind == "UK7" and "under framework" in procedure:
+        return ["section 53", "section 52", "regulation 34"]
+    if kind == "UK7" and (rel.get("tender", {}).get("techniques") or {}).get("hasFrameworkAgreement"):
+        return ["section 53", "section 52", "regulation 33"]
     if kind == "UK7" and "direct" in procedure:
         return ["section 53", "section 52", "regulation 35"]
     return DUTIES.get(kind, [])
