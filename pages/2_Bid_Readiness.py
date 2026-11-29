@@ -115,7 +115,12 @@ COLOURS = {"Met": "green", "Conflict": "red", "Unclear": "orange", "Missing": "r
 if rows := st.session_state.get("bid_readiness_rows"):
     st.subheader(readiness_summary(rows))
     st.caption(DISCLAIMER)
-    for row in rows:
+    table = st.dataframe(
+        [{"": row.requirement_id, "Status": row.status, "Your document": reference(row)} for row in rows],
+        hide_index=True, on_select="rerun", selection_mode="single-row", key="bid_readiness_table",
+    )
+    if table.selection.rows:
+        row = rows[table.selection.rows[0]]
         with st.container(border=True):
             st.markdown(f"**{row.requirement_id}** · :{COLOURS[row.status]}[**{row.status}**]")
             st.text(row.requirement)
@@ -127,6 +132,8 @@ if rows := st.session_state.get("bid_readiness_rows"):
             )
             if row.action:
                 st.markdown(f"**Fix:** {row.action}")
+    else:
+        st.caption("Select a row to see the requirement, the exact quote and the fix.")
     st.download_button(
         "Download readiness check (.md)", readiness_markdown(rows, OLLAMA_MODEL, notice, rules),
         file_name="bid_readiness_check.md", mime="text/markdown", on_click="ignore",

@@ -174,9 +174,20 @@ class BidReadinessTest(unittest.TestCase):
             shown = " ".join(item.value for item in [*app.subheader, *app.markdown, *app.caption])
             self.assertIn("5 of 11 requirements evidenced; 1 conflict; 5 missing", shown)
             self.assertIn("not a prediction of the buyer's decision", shown)
-            self.assertEqual(shown.count("**Fix:**"), 6)
+            # The result is one table row per requirement; the detail appears only for the selected row.
+            self.assertEqual(len(app.dataframe[0].value), 11)
             self.assertEqual(
-                app.code[5].value,
+                app.dataframe[0].value.iloc[3].tolist(),
+                ["R4", "Conflict", "Draft response, section 2 — 4x4 vehicles offered, paragraph 3"],
+            )
+            self.assertNotIn("**Fix:**", shown)
+            self.assertEqual(len(app.code), 2)
+            with patch("streamlit.dataframe", return_value=Mock(selection=Mock(rows=[3]))):
+                app.run()
+            self.assertFalse(app.exception)
+            self.assertEqual(" ".join(item.value for item in app.markdown).count("**Fix:**"), 1)
+            self.assertEqual(
+                app.code[2].value,
                 "Buyer: Find a Tender notice 019426-2025, Description, item 4\n"
                 "Yours: Draft response, section 2 — 4x4 vehicles offered, paragraph 3\n\n"
                 "We will supply 2 ambulance-configured 4x4 vehicles.",

@@ -47,13 +47,13 @@ Open **Bid Readiness** in the sidebar. The buyer's requirements come from the pu
 - paste a Find a Tender link or notice ID (for example `https://www.find-tender.service.gov.uk/Notice/019426-2025`) and select **Get requirements**, which downloads that one notice from the official Find a Tender API; or
 - upload the notice PDF downloaded from Find a Tender, which is read on this machine with no network call.
 
-Each numbered item in the notice's Description becomes one requirement, in the buyer's own words. Then paste your draft and select **Check my draft**. Each requirement gets one card with both **document references**:
+Each numbered item in the notice's Description becomes one requirement, in the buyer's own words. Then paste your draft and select **Check my draft**. The result is a table with one row per requirement: its status (Met, Conflict, Unclear, Missing) and where in your draft the evidence is. Select a row to see the requirement and both **document references**:
 
 - **Buyer:** the notice ID, the Description field and the item number.
 - **Yours:** the section or attachment heading and paragraph of your draft, with the exact quote. Label each section with a Markdown heading such as `## Annex A — After-sales support`; the headings become the references.
-- a status (Met, Conflict, Unclear, Missing) and, if not met, a one-line fix.
+- if not met, a one-line fix.
 
-The line at the top (for example "5 of 11 requirements evidenced; 4 conflicts; 2 missing") is a count of the cards. It is not a prediction of the buyer's decision. The fixes are fixed wording chosen by status, not model output. The page reuses the Supplier Tender check (`tender.py`). Only the public notice is downloaded; the draft is never sent anywhere but the local model.
+The line at the top (for example "5 of 11 requirements evidenced; 4 conflicts; 2 missing") is a count of the rows. It is not a prediction of the buyer's decision. The fixes are fixed wording chosen by status, not model output. The page reuses the Supplier Tender check (`tender.py`). Only the public notice is downloaded; the draft is never sent anywhere but the local model.
 
 Under the notice, **Published rules that may apply** shows one passage for each of five supplier questions (what this notice type means, defence and security contracts, conditions of participation, exclusion grounds, how tenders are assessed). The passages come from the same local corpus as the notice review (Procurement Act 2023, its guidance, published MOD pages and historic public DEFCONs), each with its source title, section and web address, and they are included in the download. They are looked up by similarity and are not checked against the draft. This needs `python ingest.py` to have been run.
 
