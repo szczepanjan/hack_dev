@@ -29,6 +29,8 @@ source = link.text_input("Find a Tender notice link or ID", placeholder="https:/
 if fetch.button("Get requirements", disabled=not source.strip()):
     load(lambda: fetch_notice(source))
 upload = st.file_uploader("or upload the notice PDF downloaded from Find a Tender", type="pdf")
+if not upload and st.session_state.pop("bid_pdf", None):
+    st.session_state.pop("bid_notice", None)
 if upload and st.session_state.get("bid_pdf") != upload.file_id:
     st.session_state.bid_pdf = upload.file_id
     load(lambda: notice_from_pdf(upload.getvalue()))
