@@ -6,7 +6,8 @@ from collections import Counter
 from dataclasses import dataclass
 
 from config import OLLAMA_MODEL
-from tender import OUTCOMES, Assessment, Passage, review_tender
+from notice import Notice
+from tender import OUTCOMES, Assessment, Passage, parse_inputs, review_tender
 
 STATUSES = {
     OUTCOMES["supports"]: "Met",
@@ -43,6 +44,11 @@ def readiness_rows(assessments: list[Assessment]) -> list[ReadinessRow]:
     return rows
 
 
+def draft_passages(draft: str) -> dict[str, Passage]:
+    """Split the supplier's draft into quotable passages, with the same rules and size limit as the tender check."""
+    return parse_inputs("X | x", draft)[1]
+
+
 def check_readiness(
     criteria: dict[str, str], passages: dict[str, Passage], model: str = OLLAMA_MODEL,
 ) -> list[ReadinessRow]:
@@ -52,7 +58,7 @@ def check_readiness(
 def readiness_summary(rows: list[ReadinessRow]) -> str:
     counts = Counter(row.status for row in rows)
     noun = "requirement" if len(rows) == 1 else "requirements"
-    parts = [f"{counts['Met']} of {len(rows)} mandatory {noun} evidenced"]
+    parts = [f"{counts['Met']} of {len(rows)} {noun} evidenced"]
     for status, label in (("Conflict", "conflict"), ("Unclear", "unclear"), ("Missing", "missing")):
         if counts[status]:
             parts.append(f"{counts[status]} {label}{'s' if status == 'Conflict' and counts[status] > 1 else ''}")
@@ -66,13 +72,16 @@ def reference(row: ReadinessRow) -> str:
     return NO_REFERENCE if row.status == "Missing" else NOT_CHECKED
 
 
-def readiness_markdown(rows: list[ReadinessRow], model: str) -> str:
-    parts = ["# Bid readiness check", "", f"**{readiness_summary(rows)}**", "", DISCLAIMER, "", f"Local model `{model}`", ""]
+def readiness_markdown(rows: list[ReadinessRow], model: str, notice: Notice | None = None) -> str:
+    parts = ["# Bid readiness check", ""]
+    if notice:
+        parts.extend([f"Buyer document: {notice.title}, {notice.buyer}, Find a Tender notice {notice.notice_id}", notice.url, ""])
+    parts.extend([f"**{readiness_summary(rows)}**", "", DISCLAIMER, "", f"Local model `{model}`", ""])
     for row in rows:
-        parts.extend([
-            f"## {row.requirement_id} — {row.status}", "", row.requirement, "",
-            f"**Document reference:** {reference(row)}", "",
-        ])
+        parts.extend([f"## {row.requirement_id} — {row.status}", "", row.requirement, ""])
+        if notice:
+            parts.extend([f"**Buyer document:** {notice.reference(row.requirement_id)}", ""])
+        parts.extend([f"**Your document:** {reference(row)}", ""])
         if row.evidence:
             parts.extend([*(f"> {line}" for line in row.evidence.text.splitlines()), ""])
         if row.action:

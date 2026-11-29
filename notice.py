@@ -1,0 +1,100 @@
+"""Read the buyer's stated requirements from a public Find a Tender notice (official API or the notice PDF)."""
+
+from __future__ import annotations
+
+import io
+import re
+from dataclasses import dataclass
+
+import requests
+
+SITE = "https://www.find-tender.service.gov.uk"
+MAX_ITEMS = 12
+FIELD_HEADINGS = (
+    "Total value", "Contract dates", "Main category", "CPV classifications", "Commercial tool", "Lot ",
+    "Options", "Contract locations", "Participation", "Submission", "Procedure", "Contracting authority",
+)
+
+
+@dataclass(frozen=True)
+class Notice:
+    notice_id: str
+    title: str
+    buyer: str
+    stage: str
+    requirements: dict[str, str]
+
+    @property
+    def url(self) -> str:
+        return f"{SITE}/Notice/{self.notice_id}"
+
+    def reference(self, key: str) -> str:
+        return f"Find a Tender notice {self.notice_id}, Description, item {key.lstrip('R')}"
+
+
+def notice_id(source: str) -> str:
+    match = re.search(r"\b(\d{6}-\d{4})\b", source)
+    if not match:
+        raise ValueError("Enter a Find a Tender notice link or ID such as 019426-2025.")
+    return match.group(1)
+
+
+def requirements_from_description(description: str) -> dict[str, str]:
+    """Each numbered item of the notice description, in the notice's own words, prefixed by the list's lead-in."""
+    lines = [line.strip() for line in description.splitlines() if line.strip()]
+    items: dict[str, str] = {}
+    lead = ""
+    for line in lines:
+        match = re.match(r"(\d{1,2})\.\s+(\S.*)", line)
+        if match and int(match.group(1)) == len(items) + 1:
+            items[f"R{match.group(1)}"] = match.group(2)
+        elif items:
+            # A PDF wraps long items onto the next line.
+            last = next(reversed(items))
+            items[last] = f"{items[last]} {line}"
+        else:
+            lead = line
+    if not items:
+        raise ValueError(
+            "This notice has no numbered list of requirements in its description. "
+            "This demo reads numbered scope items only."
+        )
+    if len(items) > MAX_ITEMS:
+        raise ValueError(f"This notice lists {len(items)} items; the demo checks up to {MAX_ITEMS}.")
+    lead = lead if lead.endswith(":") else ""
+    return {key: f"{lead} {text}".strip() for key, text in items.items()}
+
+
+def notice_from_release(package: dict) -> Notice:
+    release = package["releases"][-1]
+    tender = release["tender"]
+    return Notice(
+        release["id"], tender.get("title", ""), release.get("buyer", {}).get("name", ""),
+        ", ".join(release.get("tag", [])), requirements_from_description(tender.get("description", "")),
+    )
+
+
+def fetch_notice(source: str) -> Notice:
+    """Download one public notice from the Find a Tender API. No bid text is sent."""
+    response = requests.get(f"{SITE}/api/1.0/ocdsReleasePackages/{notice_id(source)}", timeout=20)
+    if response.status_code == 404:
+        raise ValueError("Find a Tender has no notice with that ID.")
+    response.raise_for_status()
+    return notice_from_release(response.json())
+
+
+def notice_from_pdf(data: bytes) -> Notice:
+    from pypdf import PdfReader
+
+    text = "\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages)
+    lines = [line.strip() for line in text.splitlines() if line.strip() and not re.fullmatch(r"\s*Page \d+ to \d+\s*", line)]
+    text = "\n".join(lines)
+    link = re.search(r"find-\s*tender\.service\.gov\.uk/Notice/\s*(\d{6}-\d{4})", text)
+    if not link:
+        raise ValueError("This PDF is not a notice downloaded from Find a Tender.")
+    # After the link come the notice stage, its title and the buyer, then the notice type line.
+    header = text[link.end():].split("\n")[1:4]
+    stage, title, buyer = (header + ["", "", ""])[:3]
+    body = text.partition("\nDescription\n")[2]
+    end = min((i for i in (body.find(f"\n{heading}") for heading in FIELD_HEADINGS) if i >= 0), default=len(body))
+    return Notice(link.group(1), title, buyer, stage.lower(), requirements_from_description(body[:end]))

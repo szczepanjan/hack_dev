@@ -1,13 +1,19 @@
-## Draft response, section 1 — Specification
+## Draft response, section 2 — 4x4 vehicles offered
 
-Every refurbished laptop we offer is supplied with 16 GB of memory and a 512 GB solid-state drive.
+We will supply 8 passenger-carrying 4x4 station wagons.
 
-Each unit is covered by a 24-month return-to-base warranty.
+We will supply 9 closed cab 4x4 goods vehicles.
 
-## Draft response, section 2 — Delivery
+We will supply 2 ambulance-configured 4x4 vehicles.
 
-We deliver in batches of fifty units to a single address agreed with the buyer.
+## Draft response, section 3 — Buses and specialist vehicles
 
-## Annex B — Support contacts
+We will supply 1 coach.
 
-Priya Shah is the account manager who will handle fault reports for this contract.
+We will supply 3 minibuses, each with 19 passenger seats plus the driver.
+
+We will supply 1 water tanker.
+
+## Annex A — After-sales support
+
+Spare parts are held at our Kathmandu depot for the life of the contract.

@@ -1,72 +1,83 @@
-"""Local self-check of a supplier's draft response against the buyer's mandatory requirements."""
+"""Local self-check of a supplier's draft response against a public Find a Tender notice."""
 
 import streamlit as st
 
 from compliance import ollama_status
 from config import OLLAMA_MODEL, SAMPLE_DIR
-from readiness import DISCLAIMER, check_readiness, readiness_markdown, readiness_summary, reference
-from tender import parse_inputs
+from notice import fetch_notice, notice_from_pdf
+from readiness import DISCLAIMER, check_readiness, draft_passages, readiness_markdown, readiness_summary, reference
 
 st.set_page_config(page_title="Bid Readiness Check", layout="wide")
 st.title("Bid Readiness Check")
-st.caption("Check your draft against the buyer's mandatory requirements before you submit.")
+st.caption("Check your draft against the requirements in the buyer's Find a Tender notice before you submit.")
 
 demo = SAMPLE_DIR / "bid_readiness"
+st.session_state.setdefault("bid_draft", "")
 
 
-def keep(name: str) -> None:
-    st.session_state[name] = st.session_state[f"{name}_input"]
-
-
-# Streamlit drops widget state when another page is shown, so the drafts live under their own keys.
-for name in ("bid_requirements", "bid_draft"):
-    st.session_state.setdefault(name, "")
-if st.button("Load sample requirements and draft"):
-    st.session_state.bid_requirements = (demo / "buyer.txt").read_text(encoding="utf-8")
-    st.session_state.bid_draft = (demo / "draft.md").read_text(encoding="utf-8")
-for name in ("bid_requirements", "bid_draft"):
-    st.session_state[f"{name}_input"] = st.session_state[name]
-
-buyer, supplier = st.columns(2)
-with buyer:
-    requirements = st.text_area(
-        "Buyer's mandatory requirements", key="bid_requirements_input", height=235,
-        on_change=keep, args=("bid_requirements",),
-        placeholder="M1 | State the mandatory requirement here.",
-        help="Enter one mandatory requirement per line using ID | Requirement.",
-    )
-with supplier:
-    draft = st.text_area(
-        "Your draft response and attachments", key="bid_draft_input", height=235,
-        on_change=keep, args=("bid_draft",),
-        placeholder="## Draft response, section 1\n\nPaste your draft text here.",
-        help="Paste your draft and relevant attachment text. Use Markdown headings to label sections or pages.",
-    )
-
-criteria, passages = {}, {}
-if requirements.strip() and draft.strip():
+def load(read) -> None:
     try:
-        criteria, passages = parse_inputs(requirements, draft)
+        st.session_state.bid_notice = read()
+    except Exception as error:
+        st.session_state.pop("bid_notice", None)
+        st.error(f"The notice could not be read. {error}")
+
+
+st.subheader("1. Buyer's notice")
+link, fetch = st.columns([4, 1], vertical_alignment="bottom")
+source = link.text_input("Find a Tender notice link or ID", placeholder="https://www.find-tender.service.gov.uk/Notice/019426-2025")
+if fetch.button("Get requirements", disabled=not source.strip()):
+    load(lambda: fetch_notice(source))
+upload = st.file_uploader("or upload the notice PDF downloaded from Find a Tender", type="pdf")
+if upload and st.session_state.get("bid_pdf") != upload.file_id:
+    st.session_state.bid_pdf = upload.file_id
+    load(lambda: notice_from_pdf(upload.getvalue()))
+if st.button("Load sample notice and draft"):
+    load(lambda: notice_from_pdf((demo / "find_a_tender_019426-2025.pdf").read_bytes()))
+    st.session_state.bid_draft = (demo / "draft.md").read_text(encoding="utf-8")
+
+notice = st.session_state.get("bid_notice")
+if notice:
+    with st.container(border=True):
+        # Notice and draft text is shown as plain text so Markdown in it cannot load remote images.
+        st.text(f"{notice.title} · {notice.buyer}")
+        st.markdown(f"**Find a Tender notice {notice.notice_id}** ({notice.stage}) · {notice.url}")
+        st.code("\n".join(f"{key}  {text}" for key, text in notice.requirements.items()), language=None, wrap_lines=True)
+        if notice.stage in ("pipeline", "planning"):
+            st.caption("This is a pipeline notice: the items are the buyer's stated scope, not the final tender criteria.")
+
+st.subheader("2. Your draft")
+# Streamlit drops widget state when another page is shown, so the draft lives under its own key.
+st.session_state.bid_draft_input = st.session_state.bid_draft
+draft = st.text_area(
+    "Your draft response and attachments", key="bid_draft_input", height=200,
+    on_change=lambda: st.session_state.update(bid_draft=st.session_state.bid_draft_input),
+    placeholder="## Draft response, section 1\n\nPaste your draft text here.",
+    help="Label each section or attachment with a Markdown heading. The headings become your document references.",
+)
+
+passages = {}
+if notice and draft.strip():
+    try:
+        passages = draft_passages(draft)
     except ValueError as error:
         st.error(str(error))
 
-basis = (requirements, draft, OLLAMA_MODEL)
+basis = (notice, draft, OLLAMA_MODEL)
 if st.session_state.get("bid_readiness_basis") != basis:
     st.session_state.pop("bid_readiness_rows", None)
 
 with st.sidebar:
     ok, message = ollama_status()
     (st.success if ok else st.error)(message)
-    st.caption("Runs on this machine only.")
+    st.caption("Your draft is checked on this machine only. Only the public notice is downloaded.")
 
 status = st.empty()
-run = st.button("Check my draft", type="primary", disabled=not (criteria and ok))
-
-if run:
+if st.button("Check my draft", type="primary", disabled=not (passages and ok)):
     st.session_state.pop("bid_readiness_rows", None)
     try:
-        with status.status("Checking your draft against each requirement…"):
-            rows = check_readiness(criteria, passages)
+        with status.status(f"Checking your draft against {len(notice.requirements)} requirements…"):
+            rows = check_readiness(notice.requirements, passages)
         status.empty()
         st.session_state.bid_readiness_basis = basis
         st.session_state.bid_readiness_rows = rows
@@ -80,16 +91,16 @@ if rows := st.session_state.get("bid_readiness_rows"):
     for row in rows:
         with st.container(border=True):
             st.markdown(f"**{row.requirement_id}** · :{COLOURS[row.status]}[**{row.status}**]")
-            # Pasted text is shown as plain text so Markdown in it cannot load remote images.
             st.text(row.requirement)
-            st.markdown("**Document reference**")
+            st.markdown("**Document references**")
             st.code(
-                f"{reference(row)}\n\n{row.evidence.text}" if row.evidence else reference(row),
+                f"Buyer: {notice.reference(row.requirement_id)}\nYours: {reference(row)}"
+                + (f"\n\n{row.evidence.text}" if row.evidence else ""),
                 language=None, wrap_lines=True,
             )
             if row.action:
                 st.markdown(f"**Fix:** {row.action}")
     st.download_button(
-        "Download readiness check (.md)", readiness_markdown(rows, OLLAMA_MODEL),
+        "Download readiness check (.md)", readiness_markdown(rows, OLLAMA_MODEL, notice),
         file_name="bid_readiness_check.md", mime="text/markdown", on_click="ignore",
     )

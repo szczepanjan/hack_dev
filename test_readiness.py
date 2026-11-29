@@ -1,19 +1,60 @@
 import json
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from streamlit.testing.v1 import AppTest
 
 from config import SAMPLE_DIR
-from readiness import ACTIONS, DISCLAIMER, NO_REFERENCE, NOT_CHECKED, check_readiness, readiness_markdown, readiness_summary, reference
-from tender import parse_inputs
+from notice import fetch_notice, notice_from_pdf, notice_from_release, notice_id, requirements_from_description
+from readiness import (
+    ACTIONS, DISCLAIMER, NO_REFERENCE, NOT_CHECKED, check_readiness, draft_passages, readiness_markdown,
+    readiness_summary, reference,
+)
+
+DEMO = SAMPLE_DIR / "bid_readiness"
+LEAD = "The new fleet should comprise of the following:"
+RELEASE = {"releases": [{
+    "id": "019426-2025", "tag": ["planning"], "buyer": {"name": "Ministry of Defence"},
+    "tender": {"title": "Fleet", "description": f"Background.\n{LEAD} \n1.\t8 x Passenger conveying 4x4. \n2.\t1 x Coach."},
+}]}
+
+
+class NoticeTest(unittest.TestCase):
+    def test_pdf_notice_yields_numbered_scope_items_in_the_buyers_words(self):
+        notice = notice_from_pdf((DEMO / "find_a_tender_019426-2025.pdf").read_bytes())
+        self.assertEqual((notice.notice_id, notice.buyer, notice.stage), ("019426-2025", "Ministry of Defence", "pipeline"))
+        self.assertEqual(notice.title, "British Gurkas Nepal White Fleet Vehicle Replacement")
+        self.assertEqual(list(notice.requirements), [f"R{n}" for n in range(1, 12)])
+        self.assertEqual(notice.requirements["R4"], f"{LEAD} 3 x Ambulatory 4x4.")
+        self.assertEqual(notice.requirements["R11"], f"{LEAD} 1 x Water Tanker.")
+        self.assertEqual(notice.url, "https://www.find-tender.service.gov.uk/Notice/019426-2025")
+        self.assertEqual(notice.reference("R4"), "Find a Tender notice 019426-2025, Description, item 4")
+
+    def test_api_release_matches_and_only_the_notice_id_is_sent(self):
+        reply = Mock(status_code=200, json=Mock(return_value=RELEASE))
+        with patch("notice.requests.get", return_value=reply) as get:
+            notice = fetch_notice("https://www.find-tender.service.gov.uk/Notice/019426-2025?x=1")
+        self.assertEqual(get.call_args.args[0], "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages/019426-2025")
+        self.assertEqual(notice.requirements, {"R1": f"{LEAD} 8 x Passenger conveying 4x4.", "R2": f"{LEAD} 1 x Coach."})
+        self.assertEqual(notice, notice_from_release(RELEASE))
+
+    def test_unusable_sources_are_refused(self):
+        with self.assertRaises(ValueError):
+            notice_id("https://example.com/Notice/abc")
+        with self.assertRaises(ValueError):
+            requirements_from_description("We need vehicles. Details will follow.")
+        with self.assertRaises(ValueError):
+            requirements_from_description("\n".join(f"{n}. Item" for n in range(1, 14)))
+        with patch("notice.requests.get", return_value=Mock(status_code=404)), self.assertRaises(ValueError):
+            fetch_notice("000000-2025")
 
 
 class BidReadinessTest(unittest.TestCase):
     def setUp(self):
-        demo = SAMPLE_DIR / "bid_readiness"
-        self.criteria, self.passages = parse_inputs((demo / "buyer.txt").read_text(), (demo / "draft.md").read_text())
-        self.reply = {"M1": ("E1", "yes"), "M2": ("E2", "no"), "M3": ("none", "no"), "M4": ("E4", "yes")}
+        self.notice = notice_from_pdf((DEMO / "find_a_tender_019426-2025.pdf").read_bytes())
+        self.passages = draft_passages((DEMO / "draft.md").read_text())
+        self.reply = {key: ("none", "no") for key in self.notice.requirements}
+        self.reply.update(R1=("E1", "yes"), R2=("E2", "yes"), R4=("E3", "no"), R8=("E4", "yes"), R9=("E5", "yes"), R11=("E6", "yes"))
 
     def generate(self, prompt, *args, **kwargs):
         """Answer the single requirement named at the end of the prompt, as the local model would."""
@@ -25,70 +66,73 @@ class BidReadinessTest(unittest.TestCase):
 
     def check(self):
         with patch("tender.stream_structured_ollama", side_effect=self.generate):
-            return check_readiness(self.criteria, self.passages)
+            return check_readiness(self.notice.requirements, self.passages)
 
-    def test_rows_quote_the_draft_and_unmet_rows_carry_an_action(self):
+    def test_rows_quote_the_draft_and_unmet_rows_carry_a_fix(self):
         rows = self.check()
-        self.assertEqual([row.status for row in rows], ["Met", "Conflict", "Missing", "Met"])
-        self.assertEqual([row.action for row in rows], ["", ACTIONS["Conflict"], ACTIONS["Missing"], ""])
-        self.assertIn("24-month", rows[1].evidence.text)
-        self.assertIsNone(rows[2].evidence)
-        self.assertEqual(reference(rows[3]), "Annex B — Support contacts, paragraph 1")
-        self.assertEqual(reference(rows[2]), NO_REFERENCE)
+        self.assertEqual(
+            [row.status for row in rows],
+            ["Met", "Met", "Missing", "Conflict", "Missing", "Missing", "Missing", "Met", "Met", "Missing", "Met"],
+        )
+        self.assertEqual(rows[3].action, ACTIONS["Conflict"])
+        self.assertEqual(rows[3].evidence.text, "We will supply 2 ambulance-configured 4x4 vehicles.")
+        self.assertEqual(reference(rows[3]), "Draft response, section 2 — 4x4 vehicles offered, paragraph 3")
+        self.assertEqual((reference(rows[2]), rows[2].action, rows[0].action), (NO_REFERENCE, ACTIONS["Missing"], ""))
+        self.assertEqual(readiness_summary(rows), "5 of 11 requirements evidenced; 1 conflict; 5 missing")
+        self.assertEqual(readiness_summary(rows[:1]), "1 of 1 requirement evidenced")
 
-    def test_summary_is_a_count_of_the_rows(self):
+    def test_unusable_model_answer_is_not_reported_as_missing(self):
+        self.reply["R1"] = ("E99", "yes")
+        del self.reply["R2"]
+        self.reply["R8"] = ("E4", "partly")
         rows = self.check()
-        self.assertEqual(readiness_summary(rows), "2 of 4 mandatory requirements evidenced; 1 conflict; 1 missing")
-        self.reply.update(M1=("E1", "partly"), M3=("E3", "no"), M4=("E4", "no"))
-        self.assertEqual(readiness_summary(self.check()), "0 of 4 mandatory requirements evidenced; 3 conflicts; 1 unclear")
-        self.assertEqual(readiness_summary(rows[:1]), "1 of 1 mandatory requirement evidenced")
-
-    def test_unusable_model_answer_asks_for_a_manual_check(self):
-        self.reply["M1"] = ("E99", "yes")
-        del self.reply["M2"]
-        self.reply["M4"] = ("E4", "partly")
-        rows = self.check()
-        self.assertEqual([row.status for row in rows], ["Unclear", "Unclear", "Missing", "Unclear"])
+        self.assertEqual([row.status for row in rows[:2]], ["Unclear", "Unclear"])
         self.assertEqual([row.action for row in rows[:2]], [ACTIONS["Unverified"]] * 2)
-        self.assertEqual(rows[3].action, ACTIONS["Unclear"])
         self.assertEqual([reference(row) for row in rows[:3]], [NOT_CHECKED, NOT_CHECKED, NO_REFERENCE])
-        self.assertEqual(readiness_summary(rows), "0 of 4 mandatory requirements evidenced; 3 unclear; 1 missing")
+        self.assertEqual(rows[7].action, ACTIONS["Unclear"])
+        self.assertEqual(readiness_summary(rows), "2 of 11 requirements evidenced; 1 conflict; 3 unclear; 5 missing")
 
-    def test_markdown_has_count_disclaimer_quotes_and_actions(self):
-        report = readiness_markdown(self.check(), "local-test")
-        self.assertIn("**2 of 4 mandatory requirements evidenced; 1 conflict; 1 missing**", report)
+    def test_markdown_cites_both_documents(self):
+        report = readiness_markdown(self.check(), "local-test", self.notice)
+        self.assertIn("**5 of 11 requirements evidenced; 1 conflict; 5 missing**", report)
         self.assertIn(DISCLAIMER, report)
         self.assertIn("not a prediction of the buyer's decision", DISCLAIMER)
-        self.assertIn("## M2 — Conflict", report)
-        self.assertIn("**Document reference:** Draft response, section 1 — Specification, paragraph 2", report)
-        self.assertIn(f"**Document reference:** {NO_REFERENCE}", report)
-        self.assertIn("> Each unit is covered by a 24-month return-to-base warranty.", report)
-        self.assertEqual(report.count("**Fix:**"), 2)
+        self.assertIn("https://www.find-tender.service.gov.uk/Notice/019426-2025", report)
+        self.assertIn("## R4 — Conflict", report)
+        self.assertIn("**Buyer document:** Find a Tender notice 019426-2025, Description, item 4", report)
+        self.assertIn("**Your document:** Draft response, section 2 — 4x4 vehicles offered, paragraph 3", report)
+        self.assertIn("> We will supply 2 ambulance-configured 4x4 vehicles.", report)
+        self.assertEqual(report.count("**Fix:**"), 6)
         self.assertNotIn("%", report)
 
-    def test_page_shows_count_actions_and_download_and_clears_on_edit(self):
+    def test_page_reads_the_notice_and_shows_references_for_each_requirement(self):
         with patch("compliance.ollama_status", return_value=(True, "Ollama is ready")), patch(
             "tender.stream_structured_ollama", side_effect=self.generate,
-        ):
+        ), patch("notice.requests.get", return_value=Mock(status_code=200, json=Mock(return_value=RELEASE))):
             app = AppTest.from_file("pages/2_Bid_Readiness.py").run()
-            self.assertTrue(app.button[1].proto.disabled)
-            app.button[0].click().run()
-            app.button[1].click().run()
+            check = lambda: next(button for button in app.button if button.label == "Check my draft")
+            self.assertTrue(check().proto.disabled)
+            next(button for button in app.button if button.label.startswith("Load sample")).click().run()
+            self.assertFalse(app.exception)
+            self.assertIn("R4  " + self.notice.requirements["R4"], app.code[0].value)
+            check().click().run()
             self.assertFalse(app.exception)
             shown = " ".join(item.value for item in [*app.subheader, *app.markdown, *app.caption])
-            self.assertIn("2 of 4 mandatory requirements evidenced; 1 conflict; 1 missing", shown)
+            self.assertIn("5 of 11 requirements evidenced; 1 conflict; 5 missing", shown)
             self.assertIn("not a prediction of the buyer's decision", shown)
-            self.assertEqual(shown.count("**Fix:**"), 2)
-            self.assertNotIn("36 months", shown)
-            self.assertIn("Provide a warranty of at least 36 months on every unit.", [item.value for item in app.text])
-            self.assertEqual([item.value for item in app.code], [
-                "Draft response, section 1 — Specification, paragraph 1\n\n" + self.passages["E1"].text,
-                "Draft response, section 1 — Specification, paragraph 2\n\n" + self.passages["E2"].text,
-                NO_REFERENCE,
-                "Annex B — Support contacts, paragraph 1\n\n" + self.passages["E4"].text,
-            ])
+            self.assertEqual(shown.count("**Fix:**"), 6)
+            self.assertEqual(
+                app.code[4].value,
+                "Buyer: Find a Tender notice 019426-2025, Description, item 4\n"
+                "Yours: Draft response, section 2 — 4x4 vehicles offered, paragraph 3\n\n"
+                "We will supply 2 ambulance-configured 4x4 vehicles.",
+            )
             self.assertEqual(len(app.get("download_button")), 1)
-            app.text_area[1].set_value("## Page 1\n\nOther draft.").run()
+            # Fetching another notice replaces the requirements and clears the result.
+            app.text_input[0].set_value("019426-2025").run()
+            next(button for button in app.button if button.label == "Get requirements").click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.code[0].value, f"R1  {LEAD} 8 x Passenger conveying 4x4.\nR2  {LEAD} 1 x Coach.")
             self.assertFalse(app.get("download_button"))
 
 

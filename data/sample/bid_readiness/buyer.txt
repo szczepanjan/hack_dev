@@ -1,4 +1,0 @@
-M1 | Each laptop must have at least 16 GB of memory.
-M2 | Provide a warranty of at least 36 months on every unit.
-M3 | Hold public liability insurance of at least £5 million and attach the certificate.
-M4 | Name the account manager who will handle fault reports.
