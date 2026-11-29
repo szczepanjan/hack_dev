@@ -84,8 +84,9 @@ def response_schema(chunks: list[Chunk], quick: bool) -> dict:
     source = {"type": "string", "enum": [c.sid for c in _focus(chunks)]}
     text = {"type": "string"}
     return _object(
-        summary=text,
+        reason=text,
         basis=text,
+        summary=text,
         clauses={"type": "array", "maxItems": 3 if quick else 5, "items": _object(source=source, why=text)},
         gaps={
             "type": "array", "maxItems": 3 if quick else 5,
@@ -318,14 +319,16 @@ DOCUMENT UNDER REVIEW:
 \"\"\"
 
 TASK: Produce JSON with:
-- "summary": one sentence: what is being procured and from whom, the procedure, the provision relied on for it, \
-and the specific reason the document gives, naming who it says is the only suitable supplier and why.
-- "basis": one sentence: which rules the document says govern this procurement, and the provision and reason it \
-gives for that (for example a transitional or saving provision). Write "Not stated in the document." if it gives none.
+- "reason": copy, word for word, the sentence or two in which the document explains why this procedure or \
+supplier was chosen. Write "Not stated." if it gives none.
+- "basis": copy, word for word, the sentence in which the document says which rules govern this procurement and \
+why (for example a transitional or saving provision). Write "Not stated." if it gives none.
+- "summary": one sentence: what the document says will be done (an intended award is "intends to award") and \
+with whom, the procedure, and the provision relied on for it.
 - "clauses": up to {limit} passages the document relies on, each with "source" (e.g. "S1") and "why", which ties \
 the passage to a fact in the document (max 18 words).
-- "gaps": up to {limit} open questions about records needed to verify what the document claims, each with \
-"source", "gap", "severity", "action", and "evidence".
+- "gaps": up to {limit} open questions about records needed to verify what "reason" and "basis" claim, in the \
+document's own terms, each with "source", "gap", "severity", "action", and "evidence".
   Use a question for "gap" (e.g. "Does the procurement file substantiate the stated justification?").
   Keep each field under 15 words. "action" is a verifiable next step; "evidence" is a specific record, not a source citation.
   Return fewer entries when the passages don't support more."""
@@ -404,12 +407,18 @@ def stream_structured_ollama(
                 yield piece
 
 
-def build_report(raw: dict, chunks: list[Chunk]) -> tuple[dict, list[str]]:
+def build_report(raw: dict, chunks: list[Chunk], document: str | None = None) -> tuple[dict, list[str]]:
     by_id = {c.sid: c for c in chunks}
-    basis = str(raw.get("basis", "")).strip()
-    summary = f"{raw['summary']}\n\n**Governing basis stated in the document:** {basis}" if basis else raw["summary"]
-    report = {"summary": summary, "applicable_clauses": [], "gaps": [], "checklist": []}
+    report = {"summary": raw["summary"], "applicable_clauses": [], "gaps": [], "checklist": []}
     warnings: list[str] = []
+    flat = " ".join((document or "").split()).casefold()
+    for field, label in (("reason", "Reason stated in the document"), ("basis", "Governing basis stated in the document")):
+        quote = " ".join(str(raw.get(field, "")).split()).strip("\"'")
+        if not quote or quote.rstrip(".").casefold() == "not stated":
+            continue
+        report["summary"] += f"\n\n**{label}:** “{quote}”"
+        if document is not None and quote.rstrip(".").casefold() not in flat:
+            warnings.append(f"The quoted {field} is not word for word from the document. Check it against the original.")
     for kind in ("clauses", "gaps"):
         seen: set = set()
         for item in raw[kind]:
@@ -468,7 +477,7 @@ def analyse(
         if on_progress and n % 10 == 0:
             on_progress("generating", n)
     try:
-        analysis, warnings = build_report(json.loads("".join(pieces)), chunks)
+        analysis, warnings = build_report(json.loads("".join(pieces)), chunks, document)
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise RuntimeError("Ollama did not return a complete, structured report.") from e
     if len(document) > (3500 if quick else 5000):

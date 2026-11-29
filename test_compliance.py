@@ -139,10 +139,12 @@ class ComplianceTest(unittest.TestCase):
         self.assertIn("Cited provision text", prompt)
         self.assertNotIn("Unrelated cyber text", prompt)
         self.assertEqual(response_schema([cited, other], False)["properties"]["clauses"]["items"]["properties"]["source"]["enum"], ["S1"])
-        self.raw["basis"] = "DSPCR 2011 under transitional regulation 3(c)."
+        self.raw["basis"] = "It continues to be regulated by the DSPCR under regulation 3(c)."
+        self.raw["reason"] = "The supplier holds exclusive rights."
         with patch("compliance.stream_ollama", return_value=iter([json.dumps(self.raw)])):
-            result = analyse("Procurement notice", self.retriever)
-        self.assertIn("transitional regulation 3(c)", result.analysis["summary"])
+            result = analyse("Notice. It continues to be regulated by the DSPCR under regulation 3(c). RBSL is the OEM.", self.retriever)
+        self.assertIn("“It continues to be regulated by the DSPCR under regulation 3(c).”", result.analysis["summary"])
+        self.assertEqual(sum("not word for word" in warning for warning in result.warnings), 1)
 
     def test_blank_action_does_not_create_an_empty_checkbox(self):
         self.raw["gaps"][0]["action"] = " \t\n"

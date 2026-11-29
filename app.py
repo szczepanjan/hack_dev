@@ -90,7 +90,12 @@ upload_error = st.session_state.upload_error
 if upload_error:
     st.error(f"{upload_error} Your draft is still in the editor. Remove or replace the upload to continue.")
 
-document = st.text_area("Procurement document", key="doc", height=300, placeholder="Paste document text here...")
+# The widget has its own key so the draft survives a visit to another page.
+st.session_state.doc_input = st.session_state.doc
+document = st.text_area(
+    "Procurement document", key="doc_input", height=300, placeholder="Paste document text here...",
+    on_change=lambda: st.session_state.update(doc=st.session_state.doc_input),
+)
 
 def show_sources(chunks: list[Chunk]) -> None:
     for c in chunks:
