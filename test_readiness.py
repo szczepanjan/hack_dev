@@ -5,7 +5,7 @@ from unittest.mock import patch
 from streamlit.testing.v1 import AppTest
 
 from config import SAMPLE_DIR
-from readiness import ACTIONS, DISCLAIMER, NO_REFERENCE, check_readiness, readiness_markdown, readiness_summary, reference
+from readiness import ACTIONS, DISCLAIMER, NO_REFERENCE, NOT_CHECKED, check_readiness, readiness_markdown, readiness_summary, reference
 from tender import parse_inputs
 
 
@@ -51,6 +51,7 @@ class BidReadinessTest(unittest.TestCase):
         self.assertEqual([row.status for row in rows], ["Unclear", "Unclear", "Missing", "Unclear"])
         self.assertEqual([row.action for row in rows[:2]], [ACTIONS["Unverified"]] * 2)
         self.assertEqual(rows[3].action, ACTIONS["Unclear"])
+        self.assertEqual([reference(row) for row in rows[:3]], [NOT_CHECKED, NOT_CHECKED, NO_REFERENCE])
         self.assertEqual(readiness_summary(rows), "0 of 4 mandatory requirements evidenced; 3 unclear; 1 missing")
 
     def test_markdown_has_count_disclaimer_quotes_and_actions(self):

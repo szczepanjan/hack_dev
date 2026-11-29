@@ -16,6 +16,7 @@ STATUSES = {
 }
 DISCLAIMER = "A count of the rows below. It is not a prediction of the buyer's decision; check each quote yourself."
 NO_REFERENCE = "No passage in your draft covers this."
+NOT_CHECKED = "Not checked: the local model gave no usable answer."
 ACTIONS = {
     "Conflict": "Change this passage so it meets the requirement, or ask the buyer for a clarification.",
     "Unclear": "Rewrite this passage as a plain commitment covering every part of the requirement.",
@@ -60,7 +61,9 @@ def readiness_summary(rows: list[ReadinessRow]) -> str:
 
 def reference(row: ReadinessRow) -> str:
     """The section or attachment heading and paragraph of the quoted passage, as written in the draft."""
-    return row.evidence.location.partition(" · ")[2] if row.evidence else NO_REFERENCE
+    if row.evidence:
+        return row.evidence.location.partition(" · ")[2]
+    return NO_REFERENCE if row.status == "Missing" else NOT_CHECKED
 
 
 def readiness_markdown(rows: list[ReadinessRow], model: str) -> str:
