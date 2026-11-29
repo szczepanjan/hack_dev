@@ -91,7 +91,7 @@ def response_schema(chunks: list[Chunk], quick: bool) -> dict:
         gaps={
             "type": "array", "maxItems": 3 if quick else 5,
             "items": _object(
-                source=source, gap=text, severity={"type": "string", "enum": ["High", "Medium", "Low"]},
+                claim=text, source=source, gap=text, severity={"type": "string", "enum": ["High", "Medium", "Low"]},
                 action=text, evidence=text,
             ),
         },
@@ -324,11 +324,13 @@ supplier was chosen. Write "Not stated." if it gives none.
 - "basis": copy, word for word, the sentence in which the document says which rules govern this procurement and \
 why (for example a transitional or saving provision). Write "Not stated." if it gives none.
 - "summary": one sentence: what the document says will be done (an intended award is "intends to award") and \
-with whom, the procedure, and the provision relied on for it.
+with whom, the procedure, and the provision and ground relied on for it, naming the ground in the document's words.
 - "clauses": up to {limit} passages the document relies on, each with "source" (e.g. "S1") and "why", which ties \
 the passage to a fact in the document (max 18 words).
-- "gaps": up to {limit} open questions about records needed to verify what "reason" and "basis" claim, in the \
-document's own terms, each with "source", "gap", "severity", "action", and "evidence".
+- "gaps": up to {limit} open questions about records needed to verify what "reason" and "basis" claim, each with \
+"claim", "source", "gap", "severity", "action", and "evidence".
+  "claim" is a phrase copied word for word from "reason" or "basis"; "gap" asks whether that claim is substantiated. \
+One gap per distinct claim; do not ask about anything the document does not say.
   Use a question for "gap" (e.g. "Does the procurement file substantiate the stated justification?").
   Keep each field under 15 words. "action" is a verifiable next step; "evidence" is a specific record, not a source citation.
   Return fewer entries when the passages don't support more."""
@@ -435,6 +437,10 @@ def build_report(raw: dict, chunks: list[Chunk], document: str | None = None) ->
             if not key or key in seen:
                 continue
             seen.add(key)
+            claim = " ".join(str(item.get("claim", "")).split()).strip("\"'“”.")
+            if kind == "gaps" and document is not None and claim.casefold() not in flat:
+                warnings.append(f"Omitted “{item['gap']}”: the claim it tests (“{claim}”) is not in the document.")
+                continue
             if kind == "clauses":
                 report["applicable_clauses"].append(dict(
                     reference=ref, title=title, why_applicable=item["why"], **source,
@@ -442,7 +448,7 @@ def build_report(raw: dict, chunks: list[Chunk], document: str | None = None) ->
             else:
                 action = item["action"].strip()
                 report["gaps"].append(dict(
-                    gap=item["gap"], requirement=ref, severity=item["severity"], recommendation=action, **source,
+                    gap=f'{item["gap"]} (Document: “{claim}”)' if claim else item["gap"], requirement=ref, severity=item["severity"], recommendation=action, **source,
                 ))
                 if not action:
                     warnings.append(f"One gap citing {c.sid} did not include an action and was left off the checklist.")

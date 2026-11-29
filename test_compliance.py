@@ -146,6 +146,15 @@ class ComplianceTest(unittest.TestCase):
         self.assertIn("“It continues to be regulated by the DSPCR under regulation 3(c).”", result.analysis["summary"])
         self.assertEqual(sum("not word for word" in warning for warning in result.warnings), 1)
 
+    def test_gap_must_test_a_claim_quoted_from_the_document(self):
+        gap = self.raw["gaps"][0]
+        self.raw["gaps"] = [dict(gap, claim="RBSL is the OEM"), dict(gap, claim="exclusive rights", gap="Other?")]
+        with patch("compliance.stream_ollama", return_value=iter([json.dumps(self.raw)])):
+            result = analyse("Notice. RBSL is the OEM.", self.retriever)
+        self.assertEqual(len(result.analysis["gaps"]), 1)
+        self.assertIn("(Document: “RBSL is the OEM”)", result.analysis["gaps"][0]["gap"])
+        self.assertTrue(any("not in the document" in warning for warning in result.warnings))
+
     def test_blank_action_does_not_create_an_empty_checkbox(self):
         self.raw["gaps"][0]["action"] = " \t\n"
         with patch("compliance.stream_ollama", return_value=iter([json.dumps(self.raw)])):
