@@ -40,8 +40,7 @@ notice = st.session_state.get("bid_notice")
 if notice:
     with st.container(border=True):
         # Notice and draft text is shown as plain text so Markdown in it cannot load remote images.
-        st.text(f"{notice.title} · {notice.buyer}")
-        st.markdown(f"**Find a Tender notice {notice.notice_id}** ({notice.stage}) · {notice.url}")
+        st.text(f"{notice.title} · {notice.buyer}\nFind a Tender notice {notice.notice_id} ({notice.stage}) · {notice.url}")
         st.code("\n".join(f"{key}  {text}" for key, text in notice.requirements.items()), language=None, wrap_lines=True)
         if notice.stage in ("pipeline", "planning"):
             st.caption("This is a pipeline notice: the items are the buyer's stated scope, not the final tender criteria.")
