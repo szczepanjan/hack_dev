@@ -464,7 +464,7 @@ def build_report(raw: dict, chunks: list[Chunk], document: str) -> tuple[dict, l
                     warnings.append(f"One gap citing {c.sid} did not include an action and was left off the checklist.")
                     continue
                 report["checklist"].append(dict(
-                    item=action, reference=ref, evidence_required=item["evidence"], **source,
+                    item=action, claim=claim, reference=ref, evidence_required=item["evidence"], **source,
                 ))
     return report, warnings
 
@@ -539,6 +539,8 @@ def to_markdown(r: Result) -> str:
     lines += ["", "## Compliance checklist", ""]
     for item in a["checklist"]:
         lines.append(f"- [ ] {_cell(item['item'])} — _{_cell(item['reference'])}_ ({', '.join(item['sources'])})")
+        if item.get("claim"):
+            lines.append(f"  - Document claim: “{item['claim']}”")
         if item.get("evidence_required"):
             lines.append(f"  - Evidence: {item['evidence_required'].strip()}")
     if r.warnings:

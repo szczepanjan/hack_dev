@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import Mock, patch
 
-from compliance import Chunk, Retriever, analyse, build_prompt, build_report, ollama_status, response_schema, to_markdown
+from compliance import Chunk, Result, Retriever, analyse, build_prompt, build_report, ollama_status, response_schema, to_markdown
 from config import DATA_DIR
 from ingest import chunk_file
 
@@ -177,6 +177,12 @@ class ComplianceTest(unittest.TestCase):
         self.assertIn("“technical reasons”", report["gaps"][1]["gap"])
         self.assertEqual(len(report["checklist"]), 2)
         self.assertEqual(len(warnings), 1)
+        markdown = to_markdown(Result("Notice", [self.chunk], report, "test", 0))
+        checklist = markdown.split("## Compliance checklist\n", 1)[1]
+        tasks = checklist.split("- [ ] ")[1:]
+        self.assertEqual(len(tasks), 2)
+        self.assertIn("Document claim: “OEM capability”", tasks[0])
+        self.assertIn("Document claim: “technical reasons”", tasks[1])
 
     def test_blank_action_does_not_create_an_empty_checkbox(self):
         self.raw["gaps"][0]["action"] = " \t\n"
