@@ -45,7 +45,7 @@ def requirements_from_description(description: str, wrapped: bool = False) -> di
     items: dict[str, str] = {}
     lead = ""
     for line in lines:
-        match = re.match(r"(\d{1,2})\.\s+(\S.*)", line)
+        match = re.match(r"(\d{1,2})[.)]\s+(\S.*)", line)
         if match and int(match.group(1)) == len(items) + 1:
             items[f"R{match.group(1)}"] = match.group(2)
         elif items:
