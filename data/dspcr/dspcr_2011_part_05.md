@@ -51,11 +51,12 @@ licence: Open Government Licence v3.0
 and shall do so by notice in writing by the most rapid means of communication practicable.
 (2) Where it is to be sent to a tenderer, the notice referred to in paragraph (1) shall include—
   (a) the criteria for the award of the contract;
-  (b) the reasons for the decision, including the characteristics and relative advantages of the successful tender, the score (if any) obtained by— and anything required by paragraph (8);
+  (b) the reasons for the decision, including the characteristics and relative advantages of the successful tender, the score (if any) obtained by—
     (i) the economic operator which is to receive the notice, and
     (ii) the economic operator—
       (aa) to be awarded the contract; or
       (bb) to become a party to the framework agreement,
+  and anything required by paragraph (8);
   (c) the name of the economic operator—
     (i) to be awarded the contract; or
     (ii) to become a party to the framework agreement; and
@@ -97,9 +98,10 @@ and shall do so by notice in writing by the most rapid means of communication pr
     (ii) the work or works to be carried out; or
     (iii) the services to be provided;
   (d) where offers were evaluated in accordance with regulation 31, the names of the economic operators which submitted those offers and where the contracting authority has used the restricted procedure or negotiated procedure, the reasons why those economic operators were selected;
-  (e) the name of any economic operator— and the reasons for having awarded the contract to, or concluded the framework agreement with that economic operator;
+  (e) the name of any economic operator—
     (i) to which the contract was awarded, or
     (ii) with which the framework agreement was concluded,
+  and the reasons for having awarded the contract to, or concluded the framework agreement with that economic operator;
   (f) the names of the economic operators which were unsuccessful in the circumstances referred to in regulation 17(7), 17(8), 18(9), 18(10), 19(10), 19(11) or 31 and the reasons why they were unsuccessful;
   (g) if known to the contracting authority, the parts and proportion of the contract or framework agreement that the economic operator to which the contract has been awarded, or with which the framework agreement has been concluded, intends to sub-contract to another economic operator;
   (h) in the case of a contracting authority which used the negotiated procedure without the prior publication of a contract notice, which of the circumstances specified in regulation 16 constituted grounds for using that procedure;
@@ -110,9 +112,10 @@ and shall do so by notice in writing by the most rapid means of communication pr
 (13) A contracting authority shall keep appropriate information to document the progress of contract award procedures conducted by electronic means.
 (14) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 (15) For the purposes of this regulation—
-  (a) “candidate” means an economic operator (other than a tenderer) which applied— but does not include an economic operator which has been informed of the rejection of its application, and the reasons for it; and
+  (a) “candidate” means an economic operator (other than a tenderer) which applied—
     (i) to be included amongst the economic operators to be selected to tender or to negotiate the contract, or
     (ii) to be a party to the framework agreement,
+  but does not include an economic operator which has been informed of the rejection of its application, and the reasons for it; and
   (b) “tenderer” means an economic operator which submitted an  offer and has not been definitively excluded.
 (16) For the purposes of paragraph (15)(b)—
   (a) a tenderer has been excluded if its offer has been excluded from consideration; and

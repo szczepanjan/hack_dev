@@ -11,9 +11,10 @@ licence: Open Government Licence v3.0
 ## DSPCR Regulation 14 - Prior information notices
 
 (1) Subject to paragraphs (5) and (6), a contracting authority shall  submit a prior information notice to the UK e-notification service  or publish it on that contracting authority's buyer profile at the earliest opportunity after the decision approving the project for which the contracting authority intends to award contracts or framework agreements.
-(2) The notice referred to in paragraph (1) shall contain information in respect of— and that notice shall be sub-divided to give that information separately for each product area of goods by reference to the main vocabulary group CPV nomenclature of each product area of goods and for each class of works or category of services as specified in Schedules 1 and 2.
+(2) The notice referred to in paragraph (1) shall contain information in respect of—
   (a) the supply contracts, the services contracts or the framework agreements for the purchase or hire of goods or for the provision of services which the contracting authority expects to award or conclude during the period of 12 months beginning with the date of the notice; and
   (b) the works contracts or the framework agreements for the carrying out of work or works which the contracting authority expects to award or conclude;
+and that notice shall be sub-divided to give that information separately for each product area of goods by reference to the main vocabulary group CPV nomenclature of each product area of goods and for each class of works or category of services as specified in Schedules 1 and 2.
 (3) Where a contracting authority publishes a notice on its buyer profile in accordance with paragraph (1), it shall also  submit a notice of publication on a buyer profile to the UK e-notification service.
 (4) A notice of publication  on a buyer profile  submitted to the UK e-notification service  must—
   (a) Subject to paragraph 4 of Schedule A1, ... contain the information specified for that notice  in Annex IV to the Defence and Security Procurement Directive; ...
@@ -37,9 +38,10 @@ licence: Open Government Licence v3.0
     (i) subject to paragraph (2), in the absence of tenders, suitable tenders or applications in response to a restricted procedure, a negotiated procedure with the prior publication of a contract notice or a competitive dialogue procedure but only if the original terms of the proposed contract offered in the discontinued procedure have not been substantially altered in the negotiated procedure;
     (ii) when, for technical reasons, or for reasons connected with the protection of exclusive rights, the contract may be awarded only to a particular economic operator;
     (iii) when the periods laid down for the restricted procedure and negotiated procedure with the prior publication of a contract notice, including the shortened periods referred to in regulations 17(6), 17(19) and 18(8), are incompatible with the urgency resulting from a crisis;
-    (iv) when (but only if it is strictly necessary) for reasons of extreme urgency brought about by events unforeseeable by, and not attributable to, the contracting authority, the time limits specified in— cannot be met;
+    (iv) when (but only if it is strictly necessary) for reasons of extreme urgency brought about by events unforeseeable by, and not attributable to, the contracting authority, the time limits specified in—
       (aa) regulation 17 for the restricted procedure, or
       (bb) regulation 18 for the negotiated procedure,
+    cannot be met;
   (b) in the case of a supply contract—
     (i) subject to paragraph (3), when the goods to be purchased or hired under the contract are required by the contracting authority as a partial replacement for, or in addition to, existing goods or an installation and when to obtain the goods from a supplier other than the supplier which supplied the existing goods or the installation would oblige the contracting authority to acquire goods having different technical characteristics which would result in—
       (aa) incompatibility between the existing goods or the installation and the goods to be purchased or hired under the contract; or
@@ -55,9 +57,10 @@ licence: Open Government Licence v3.0
       (bb) can be carried out or provided separately from those under the original contract but are strictly necessary to the later stages of the performance of that contract;
     (ii) subject to paragraph (6), when a contracting authority wants an economic operator which has entered into a works contract or a services contract with that contracting authority to carry out new work or works or provide new services which are a repetition of the work or works carried out or the services provided under the original contract and which are in accordance with the project for the purpose of which the first contract was entered into;
   (e) in the case of a contract related to the provision of air and maritime transport services for the armed forces or security forces of  the United Kingdom  deployed or to be deployed abroad, when the contracting authority has to procure such services from economic operators that guarantee the validity of their tenders only for such short periods that the time limit for the restricted procedure or the negotiated procedure with the prior publication of a contract notice, including the shortened time limits as referred to in regulations 17(6), 17(19) and 18(8), cannot be complied with;
-  (f) in the event that the procedure leading to the award of a contract by the contracting authority using the restricted procedure, the negotiated procedure with the prior publication of a contract notice or the competitive dialogue procedure was discontinued because of— but only if the original terms of the proposed contract offered in the discontinued procedure have not been substantially altered in the negotiated procedure and the contracting authority invites all of, and only, those economic operators which submitted a tender following an invitation made during the course of the discontinued procedure (not being a tender which was excluded in accordance with regulation 17(7), 18(9) or 19(10)) to negotiate the contract.
+  (f) in the event that the procedure leading to the award of a contract by the contracting authority using the restricted procedure, the negotiated procedure with the prior publication of a contract notice or the competitive dialogue procedure was discontinued because of—
     (i) irregular tenders, or
     (ii) unacceptable tenders following an evaluation made in accordance with regulations 23, 24, 25 and 26,
+  but only if the original terms of the proposed contract offered in the discontinued procedure have not been substantially altered in the negotiated procedure and the contracting authority invites all of, and only, those economic operators which submitted a tender following an invitation made during the course of the discontinued procedure (not being a tender which was excluded in accordance with regulation 17(7), 18(9) or 19(10)) to negotiate the contract.
 (2) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 (3) A contracting authority shall not use the negotiated procedure in accordance with paragraph (1)(b)(i) if the term of the proposed contract, or the term of that contract and of any other contract entered into for the same purposes, is more than five years, unless there are exceptional circumstances which require that this period should be exceeded.
 (4) For the purposes of paragraphs (3) and (6)(c), exceptional circumstances are to be determined by taking into account the expected service life of any delivered items, installations or systems, and the technical difficulties which a change of economic operator may cause.
@@ -87,12 +90,14 @@ licence: Open Government Licence v3.0
 (10) The contracting authority shall ensure that the number of economic operators invited to tender is—
   (a) sufficient to ensure genuine competition; and
   (b) at least equal to the minimum number specified by the contracting authority in accordance with paragraph (9)(b).
-(11) Subject to paragraph (10)(a), where— that contracting authority may continue the award procedure with the economic operators which have been selected, provided that any economic operator not selected or which did not request to participate is not included.
+(11) Subject to paragraph (10)(a), where—
   (a) the contracting authority carries out a selection in accordance with regulations 23, 24, 25 and 26, and
   (b) the number of economic operators selected to be invited to tender is less than the minimum number specified by the contracting authority in the contract notice,
-(12) The contracting authority may require an economic operator to satisfy minimum levels of— provided that those minimum levels are specified in the contract notice and are related to and proportionate to the subject matter of the contract.
+that contracting authority may continue the award procedure with the economic operators which have been selected, provided that any economic operator not selected or which did not request to participate is not included.
+(12) The contracting authority may require an economic operator to satisfy minimum levels of—
   (a) economic and financial standing, or
   (b) technical or professional ability,
+provided that those minimum levels are specified in the contract notice and are related to and proportionate to the subject matter of the contract.
 (13) Without prejudice to the ability of the contracting authority to cancel the ongoing procurement procedure and launch a new procedure, if the contracting authority considers that the number of economic operators suitable to be selected to be invited to tender is too low to ensure genuine competition, it may suspend the procedure and republish the initial contract notice in accordance with paragraph (2) and regulation 48.
 (14) Where the contracting authority suspends the procedure and republishes the initial contract notice in accordance with paragraph (13), it must fix a new date as the last date for the receipt by it of requests to be selected to tender and the economic operators selected upon the first publication and those selected upon the second must be invited in accordance with paragraph (15).
 (15) The contracting authority shall send invitations in writing simultaneously to each economic operator selected to tender for the contract and the invitation shall—
@@ -107,10 +112,11 @@ licence: Open Government Licence v3.0
   (d) the relative weighting of criteria for the award of the contract or, where appropriate, the descending order of importance for such criteria, if this information was not specified in the contract notice published in accordance with paragraph (2).
 (18) Subject to paragraphs (20) and (21), the date which the contracting authority fixes as the last date for the receipt by it of tenders and which shall be specified in the invitation to tender in accordance with paragraph (17)(a), shall be not less than 40 days from the date of the despatch of the invitation.
 (19) Where compliance with the minimum time limit of 40 days referred to in paragraph (18) is rendered impractical for reasons of urgency, the contracting authority may substitute for that time limit, a time limit of not less than 10 days from the date of despatch of the invitation.
-(20) Where— the contracting authority may substitute for the period of not less than 40 days in paragraph (18), a period of generally not less than 36 days and in any event not less than 22 days.
+(20) Where—
   (a) the contracting authority has published a prior information notice in accordance with regulation 14,
   (b) the prior information notice contained as much of the information specified for a contract notice in Annex IV to the Defence and Security Procurement Directive ... as modified by paragraph 2 of Schedule A1  as was available at the time of publication, and
   (c) the prior information notice was  submitted to the UK e-notification service  at least 52 days and not more than 12 months before the date on which the contract notice provided for in paragraph (2) is despatched,
+the contracting authority may substitute for the period of not less than 40 days in paragraph (18), a period of generally not less than 36 days and in any event not less than 22 days.
 (21) The contracting authority may reduce the time limits for the receipt by it of tenders referred to in paragraphs (18) and (20) by five days provided that—
   (a) the contracting authority offers unrestricted and full direct access by electronic means to the contract documents from the date of publication of the contract notice; and
   (b) the contract notice specifies the internet address at which the documents referred to in sub-paragraph (a) are available.
@@ -146,12 +152,14 @@ licence: Open Government Licence v3.0
 (12) The contracting authority shall ensure that the number of economic operators invited to negotiate is—
   (a) sufficient to ensure genuine competition; and
   (b) at least equal to the minimum number specified by the contracting authority in accordance with paragraph (11)(b).
-(13) Subject to paragraph (12)(a), where— that contracting authority may continue the award procedure with the economic operators which have been selected, provided that any economic operator not selected or which did not request to participate is not included.
+(13) Subject to paragraph (12)(a), where—
   (a) the contracting authority carries out a selection in accordance with regulations 23, 24, 25 and 26, and
   (b) the number of economic operators selected to be invited to negotiate is less than the minimum number specified by the contracting authority in the contract notice,
-(14) The contracting authority may require an economic operator to satisfy minimum levels of— provided that those minimum levels are specified in the contract notice and are related to and proportionate to the subject matter of the contract.
+that contracting authority may continue the award procedure with the economic operators which have been selected, provided that any economic operator not selected or which did not request to participate is not included.
+(14) The contracting authority may require an economic operator to satisfy minimum levels of—
   (a) economic and financial standing, or
   (b) technical or professional ability,
+provided that those minimum levels are specified in the contract notice and are related to and proportionate to the subject matter of the contract.
 (15) Without prejudice to the ability of the contracting authority to cancel the ongoing procurement procedure and launch a new procedure, if the contracting authority considers that the number of economic operators suitable to be selected to negotiate is too low to ensure genuine competition, it may suspend the procedure and republish the initial contract notice in accordance with paragraph (3) and regulation 48.
 (16) Where the contracting authority suspends the procedure and republishes the initial contract notice in accordance with paragraph (15), it must fix a new date as the last date for the receipt by it of requests to be selected to negotiate and the economic operators selected upon the first publication and those selected upon the second must be invited in accordance with paragraph (17).
 (17) The contracting authority shall send invitations in writing simultaneously to each economic operator selected to negotiate and the invitation shall—
@@ -207,12 +215,14 @@ licence: Open Government Licence v3.0
 (13) The contracting authority shall ensure that the number of economic operators invited to participate in the dialogue is—
   (a) sufficient to ensure genuine competition; and
   (b) at least equal to the minimum number specified by the contracting authority in accordance with paragraph (12)(b).
-(14) Subject to paragraph (13)(a), where— that contracting authority may continue the award procedure with the economic operators which have been selected, provided that any economic operator not selected or which did not request to participate is not included.
+(14) Subject to paragraph (13)(a), where—
   (a) the contracting authority carries out a selection in accordance with regulations 23, 24, 25 and 26, and
   (b) the number of economic operators selected to be invited to participate in the dialogue is less than the minimum number specified by the contracting authority in the contract notice,
-(15) The contracting authority may require an economic operator to satisfy minimum levels of— provided that those minimum levels are specified in the contract notice and are related to and proportionate to the subject matter of the contract.
+that contracting authority may continue the award procedure with the economic operators which have been selected, provided that any economic operator not selected or which did not request to participate is not included.
+(15) The contracting authority may require an economic operator to satisfy minimum levels of—
   (a) economic and financial standing, or
   (b) technical or professional ability,
+provided that those minimum levels are specified in the contract notice and are related to and proportionate to the subject matter of the contract.
 (16) Without prejudice to the ability of the contracting authority to cancel the ongoing procurement procedure and launch a new procedure, if the contracting authority considers that the number of economic operators suitable to be selected to participate in the dialogue is too low to ensure genuine competition, it may suspend the procedure and republish the initial contract notice in accordance with paragraph (4) and regulation 48.
 (17) Where the contracting authority suspends the procedure and republishes the initial contract notice in accordance with paragraph (16), it must fix a new date as the last date for the receipt by it of requests to participate and the economic operators selected upon the first publication and those selected upon the second must be invited in accordance with paragraph (18).
 (18) The contracting authority shall send invitations in writing simultaneously to each economic operator selected to participate in the dialogue and the invitation shall—

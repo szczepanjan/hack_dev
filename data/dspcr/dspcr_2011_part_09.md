@@ -61,9 +61,10 @@ licence: Open Government Licence v3.0
 (4) For the purposes of paragraph (3), a contract award notice is relevant if, and only if—
   (a) the contract was awarded without the prior publication of a contract notice; and
   (b) the contract award notice includes justification of the decision of the contracting authority to award the contract without the prior publication of a contract notice.
-(5) This paragraph applies where the contracting authority has informed the economic operator of— in which case the relevant date is the day after the date on which the economic operator was informed of the conclusion or, if later, was informed of a summary or the relevant reasons.
+(5) This paragraph applies where the contracting authority has informed the economic operator of—
   (a) the conclusion of the contract, and
   (b) a summary of the relevant reasons,
+in which case the relevant date is the day after the date on which the economic operator was informed of the conclusion or, if later, was informed of a summary or the relevant reasons.
 (6) In paragraph (5),  “the relevant reasons” means the reasons which the economic operator would have been entitled to receive in response to a request under regulation 33(7).
 (7) In this regulation,  “contract award notice” means a notice in accordance with regulation 32(1).
 (8) For the purposes of this regulation, in England and Wales and in Northern Ireland, proceedings are to be regarded as started when the claim form is issued.
@@ -80,10 +81,11 @@ licence: Open Government Licence v3.0
 
 ## DSPCR Regulation 56 - Contract-making suspended by challenge to award decision
 
-(1) Where— the contracting authority is required to refrain from entering into the contract.
+(1) Where—
   (a) a claim form is issued, or in Scotland proceedings are brought, in respect of a contracting authority’s decision to award the contract;
   (b) the contracting authority has become aware that the claim form has been issued, or in Scotland the proceedings have been brought, and that the claim form relates, or the proceedings relate, to that decision; and
   (c) the contract has not been entered into,
+the contracting authority is required to refrain from entering into the contract.
 the starting of the proceedings requires the contracting authority to refrain from entering into the contract.
 (2) The requirement continues until any of the following occurs—
   (a) the Court brings the requirement to an end by interim order under regulation 57(1)(a);

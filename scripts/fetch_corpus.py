@@ -109,23 +109,25 @@ def _text(el: ET.Element) -> str:
 
 def _render_provision(el: ET.Element, depth: int, out: list[str]) -> None:
     tag = el.tag.replace(LEG, "")
-    if tag in {"P2", "P3", "P4", "P5"}:
+    if re.fullmatch(r"P[2-7]", tag):
         num = el.find(f"{LEG}Pnumber")
         label = f"({_text(num).strip()}) " if num is not None else ""
-        body = []
-        for child in el:
-            ctag = child.tag.replace(LEG, "")
-            if ctag.endswith("para"):
-                for g in child:
-                    gtag = g.tag.replace(LEG, "")
-                    if gtag in {"Text"}:
-                        body.append(_text(g).strip())
-        out.append("  " * (depth - 2) + label + " ".join(b for b in body if b))
+        indent = "  " * max(depth - 2, 0)
         for child in el:
             if child.tag.replace(LEG, "").endswith("para"):
                 for g in child:
-                    if g.tag.replace(LEG, "") not in {"Text"}:
+                    if g.tag == f"{LEG}Text":
+                        text = _text(g).strip()
+                        if text:
+                            out.append(f"{indent}{label}{text}")
+                            label = ""
+                    else:
+                        if label:
+                            out.append(f"{indent}{label.rstrip()}")
+                            label = ""
                         _render_provision(g, depth + 1, out)
+        if label:
+            out.append(f"{indent}{label.rstrip()}")
         return
     if tag == "Text":
         out.append("  " * max(depth - 2, 0) + _text(el).strip())

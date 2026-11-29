@@ -30,9 +30,10 @@ licence: Open Government Licence v3.0
     (iii) the subject matter of the proposed sub-contracts; and
   (b) to indicate any change occurring with respect to proposed sub-contracting before or during the execution of the contract.
 (3) The contracting authority may oblige the successful economic operator to apply the provisions set out in Part 7 to all or certain sub-contracts which the successful economic operator intends to award to third parties.
-(4) The contracting authority may reject the sub-contractors selected by— but such a rejection may only be based on criteria applied for the selection of the economic operators for the main contract.
+(4) The contracting authority may reject the sub-contractors selected by—
   (a) the economic operator at the stage of the award procedure of the main contract, or
   (b) the successful economic operator during the performance of the main contract,
+but such a rejection may only be based on criteria applied for the selection of the economic operators for the main contract.
 (5) Where a contracting authority rejects a sub-contractor in accordance with paragraph (4), it must produce a written justification to the economic operator or the successful economic operator setting out why it considers that the sub-contractor does not meet the criteria but may withhold any information where any of the grounds referred to in regulation 33(11)(a) to (d) would apply to the disclosure of such information.
 (6) Where the contracting authority requires an economic operator to fulfil requirements in accordance with paragraph (2) or (3) or may reject a sub-contractor in accordance with paragraph (4), it must set out the requirements or indicate the possibility of rejection in the contract notice.
 (7) For the purposes of paragraph (3), the following are not to be considered to be third parties—

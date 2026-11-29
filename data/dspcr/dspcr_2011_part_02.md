@@ -27,15 +27,17 @@ licence: Open Government Licence v3.0
   levels of environmental performance, design for all requirements (including accessibility for disabled persons) and conformity assessment, performance, safety or dimensions, including the procedures concerning quality assurance, terminology, symbols, testing and test methods, packaging, marking and labelling and production processes and methods;
   rules relating to design and costing, the test, inspection and acceptance conditions for work or works and methods or techniques of construction; and
   all other technical conditions which the contracting authority is in a position to prescribe, under general or specific regulations, in relation to the finished work or works and to the materials or parts which they involve.
-(2) Where a contracting authority wishes to lay down technical specifications which must be met by— it shall specify those technical specifications in the contract documents.
+(2) Where a contracting authority wishes to lay down technical specifications which must be met by—
   (a) the services to be provided under a services contract and the materials and goods used in or for it,
   (b) the goods to be purchased or hired under a supply contract, or
   (c) the work or works to be carried out under a works contract and the materials and goods used in or for it,
+it shall specify those technical specifications in the contract documents.
 (3) A contracting authority shall ensure that technical specifications afford equal access to economic operators and do not have the effect of creating unjustified obstacles to the opening up of public procurement to competition.
-(4) Subject to— and to the extent that those requirements are compatible with   assimilated obligations, a contracting authority must define the technical specifications required for a contract in accordance with paragraph (5), (6), (7) or (8).
+(4) Subject to—
   (a) technical requirements (including those related to product safety) which are compulsory in the United Kingdom, or
   (b) technical requirements to be met by the United Kingdom under international standardisation agreements in order to guarantee the interoperability required by those agreements,
-(5) A contracting authority may define the technical specifications referred to in paragraph (4) by reference to technical specifications in the following order of preference— and each reference to a technical specification made in accordance with this paragraph shall be accompanied by the words  “or equivalent”.
+and to the extent that those requirements are compatible with   assimilated obligations, a contracting authority must define the technical specifications required for a contract in accordance with paragraph (5), (6), (7) or (8).
+(5) A contracting authority may define the technical specifications referred to in paragraph (4) by reference to technical specifications in the following order of preference—
   (a) British standards transposing European standards,
   (b) European Technical Assessments,
   (c) common technical specifications,
@@ -47,16 +49,18 @@ licence: Open Government Licence v3.0
     (iii) British technical specifications relating to the design, calculation and execution of the work or works and use of the products,
   (g) civil technical specifications stemming from industry and widely recognised by it, or
   (h) British defence standards and defence materiel specifications similar to those standards,
+and each reference to a technical specification made in accordance with this paragraph shall be accompanied by the words  “or equivalent”.
 (6) A contracting authority may define the technical specifications referred to in paragraph (4) in terms of performance or functional requirements (which may include environmental characteristics) provided that the requirements are sufficiently precise to allow an economic operator to determine the subject of the contract and the contracting authority to award the contract.
 (7) A contracting authority may define the technical specifications referred to in paragraph (4) by defining performance and functional requirements as referred to in paragraph (6) with reference to the technical specifications referred to in paragraph (5) as a means of presuming conformity with such performance or functional requirements.
 (8) A contracting authority may define the technical specifications referred to in paragraph (4) by reference to technical specifications referred to in paragraph (5) for certain characteristics and by reference to performance or functional requirements referred to in paragraph (6) for other characteristics.
 (9) Where a contracting authority defines technical specifications as referred to in paragraph (5), it shall not reject an offer on the basis that the materials, goods or services offered do not comply with those technical specifications if an economic operator proves to the satisfaction of the contracting authority by any appropriate means that the one or more solutions that economic operator proposes in its tender satisfy the requirements of those technical specifications in an equivalent manner.
-(10) Where a contracting authority defines technical specifications in terms of performance or functional requirements as referred to in paragraph (6), it shall not reject an offer for materials, goods, services, work or works which complies with— if those technical specifications address the performance or functional requirements referred to by the contracting authority and the economic operator proves in its tender to the satisfaction of the contracting authority by any appropriate means that the work, works, materials, goods or services meet the performance or functional requirements of the contracting authority.
+(10) Where a contracting authority defines technical specifications in terms of performance or functional requirements as referred to in paragraph (6), it shall not reject an offer for materials, goods, services, work or works which complies with—
   (a) a British standard transposing a European standard,
   (b) a  European Technical Assessment,
   (c) a common technical specification,
   (d) an international standard, or
   (e) a technical reference system established by a European standardisation body,
+if those technical specifications address the performance or functional requirements referred to by the contracting authority and the economic operator proves in its tender to the satisfaction of the contracting authority by any appropriate means that the work, works, materials, goods or services meet the performance or functional requirements of the contracting authority.
 (11) Where a contracting authority lays down environmental characteristics in terms of performance or functional requirements as referred to in paragraph (6), it may use the detailed technical specifications, or if necessary, parts of the technical specifications, as defined by European, national or multi-national eco-labels or by any other eco-label, provided that—
   (a) those technical specifications are appropriate to define the characteristics of the materials, goods or services that are the object of the contract;
   (b) the eco-label requirements are drawn up on the basis of scientific information;
@@ -65,9 +69,10 @@ licence: Open Government Licence v3.0
 (12) A contracting authority may indicate in the contract documents that the materials, goods or services bearing the eco-label are presumed to comply with the technical specifications laid down in the contract documents and shall accept any other appropriate means of proof that the materials, goods or services comply with those technical specifications.
 (13) The term  “appropriate means” referred to in paragraphs (9), (10) and (12) includes a technical dossier of a manufacturer or a test report from a recognised body.
 (14) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-(15) Subject to paragraph (16), a contracting authority shall not lay down technical specifications in the contract documents which refer to— which have the effect of favouring or eliminating particular economic operators.
+(15) Subject to paragraph (16), a contracting authority shall not lay down technical specifications in the contract documents which refer to—
   (a) materials or goods of a specific make or source or to a particular process, or
   (b) trademarks, patents, types, origin or means of production,
+which have the effect of favouring or eliminating particular economic operators.
 (16) Exceptionally, a contracting authority may incorporate the references referred to in paragraph (15) into the technical specifications in the contract documents, provided that the references are accompanied by the words  “or equivalent”, where—
   (a) the subject of the contract makes the use of such references justifiable; or
   (b) the subject of the contract cannot otherwise be described by reference to technical specifications which are sufficiently precise and intelligible to all economic operators.

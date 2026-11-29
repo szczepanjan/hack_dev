@@ -19,9 +19,10 @@ When applying the rules set out in this Part, the economic operator must act tra
 ## DSPCR Regulation 42 - Thresholds and rules on advertising
 
 (1) When a successful economic operator which is not a contracting authority intends to award a sub-contract which has a value,  inclusive  of value added tax, estimated not to be lower than the thresholds laid down in regulation 9, it must make known its intention by way of a sub-contract notice.
-(2) Sub-contract notices must— and any other information deemed useful by the successful economic operator, if necessary with the approval of the contracting authority.
+(2) Sub-contract notices must—
   (a) ... contain the information referred to in Annex V to the Defence and Security Procurement Directive, but as if in paragraph 9  “date of dispatch” were a reference to the date on which the notice is submitted to the UK e-notification service for the purposes of these Regulations  ...
   (b) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+and any other information deemed useful by the successful economic operator, if necessary with the approval of the contracting authority.
 (3) Sub-contract notices must be  submitted to the UK e-notification service
                         and the successful economic operator must not place a notice in any publication—
   (a) before the date on which the notice is  submitted to the UK e-notification service; or

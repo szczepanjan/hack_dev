@@ -63,9 +63,10 @@ licence: Open Government Licence v3.0
 
 ## DSPCR Regulation 24 - Information as to economic and financial standing
 
-(1) Subject to ... paragraph (2), in assessing whether an economic operator meets any minimum standards of economic and financial standing required of economic operators by the contracting authority— a contracting authority may take into account any of the information specified in paragraph (6).
+(1) Subject to ... paragraph (2), in assessing whether an economic operator meets any minimum standards of economic and financial standing required of economic operators by the contracting authority—
   (a) for the purposes of regulation 17(7), 18(9), or 19(10), and
   (b) in selecting the economic operators to be invited to tender for or to negotiate the contract in accordance with regulation 17(8), 18(10) or 19(11),
+a contracting authority may take into account any of the information specified in paragraph (6).
 (2) Where the information specified in paragraph (6) is not appropriate in a particular case, a contracting authority may require an economic operator to provide other information to demonstrate the economic operator's economic and financial standing.
 (3) A contracting authority which requires information to be provided in accordance with paragraph (1) or (2) shall specify in the contract notice the information which the economic operator must provide.
 (4) Where appropriate—
@@ -81,16 +82,17 @@ licence: Open Government Licence v3.0
 
 ## DSPCR Regulation 25 - Information as to technical or professional ability
 
-(1) ... In assessing whether an economic operator meets any minimum standards of technical or professional ability required of economic operators by the contracting authority— a contracting authority may have regard to any means listed in paragraph (2) according to the purpose, nature, quantity or importance of the contract.
+(1) ... In assessing whether an economic operator meets any minimum standards of technical or professional ability required of economic operators by the contracting authority—
   (a) for the purposes of regulation 17(7), 18(9) or 19(10), and
   (b) in selecting the economic operators to be invited to tender for or to negotiate the contract in accordance with regulation 17(8), 18(10) or 19(11),
+a contracting authority may have regard to any means listed in paragraph (2) according to the purpose, nature, quantity or importance of the contract.
 (2) The means referred to in paragraph (1) are—
   (a) in the case of a supply contract requiring the siting or installation of goods, a services contract or a works contract, the economic operator's technical ability, taking into account in particular that economic operator's skills, efficiency, experience and reliability;
   (b) a list of works carried out over the past five years together with (unless the contracting authority specifies that the following certificate should be submitted direct to the contracting authority by the person certifying) certificates of satisfactory completion for the most important of those works indicating in each case—
     (i) the value of the consideration received;
     (ii) when and where the work or works were carried out; and
     (iii) specifying whether they were carried out according to the rules of the trade or profession and properly completed;
-  (c) a statement of the principal goods sold or services provided by the supplier or the services provider in the past five years, or during a shorter period if necessary, and— any declaration by the economic operator attesting the details of the goods sold or services provided;
+  (c) a statement of the principal goods sold or services provided by the supplier or the services provider in the past five years, or during a shorter period if necessary, and—
     (i) the dates on which the goods were sold or the services provided;
     (ii) the consideration received;
     (iii) the identity of the person to whom the goods were sold or the service were provided;
@@ -98,9 +100,11 @@ licence: Open Government Licence v3.0
     (v) where—
       (aa) that person was not a contracting authority, and
       (bb) the certificate referred to in sub-paragraph (c)(iv) is not available,
-  (d) a statement of the technicians or technical services available to the economic operator to— particularly those responsible for quality control, whether or not they are independent of the economic operator;
+  any declaration by the economic operator attesting the details of the goods sold or services provided;
+  (d) a statement of the technicians or technical services available to the economic operator to—
     (i) carry out the work under the contract, or
     (ii) be involved in the production of goods or the provision of services under the contract,
+  particularly those responsible for quality control, whether or not they are independent of the economic operator;
   (e) a statement of the economic operator's—
     (i) technical facilities;
     (ii) measures for ensuring quality;
@@ -156,10 +160,11 @@ licence: Open Government Licence v3.0
 ## DSPCR Regulation 29 - Corporations
 
 (1) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-(2) In the case of— a contracting authority may require an economic operator which is not an individual to indicate in the tender or in the request to be selected to tender for or to negotiate the contract, the names and relevant professional qualifications of the staff who will be responsible for the performance of the contract.
+(2) In the case of—
   (a) a services contract,
   (b) a works contract, or
   (c) a supply contract which includes services or siting and installation operations,
+a contracting authority may require an economic operator which is not an individual to indicate in the tender or in the request to be selected to tender for or to negotiate the contract, the names and relevant professional qualifications of the staff who will be responsible for the performance of the contract.
 
 ## DSPCR Regulation 30 - Notification
 
