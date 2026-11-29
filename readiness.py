@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 
-from config import OLLAMA_MODEL
+from compliance import Chunk
+from config import OLLAMA_MODEL, QUERY_PREFIX
 from notice import Notice
 from tender import OUTCOMES, Assessment, Passage, parse_inputs, review_tender
 
@@ -16,6 +17,13 @@ STATUSES = {
     OUTCOMES["missing"]: "Missing",
 }
 DISCLAIMER = "A count of the rows below. It is not a prediction of the buyer's decision; check each quote yourself."
+RULES_NOTE = "Looked up in the local copy of published UK procurement law, guidance and DEFCONs. Not checked against your draft."
+RULE_QUESTIONS = (
+    "Rules for defence and security contracts awarded by the Ministry of Defence",
+    "Conditions of participation suppliers must satisfy to tender",
+    "Grounds on which a supplier is excluded from a procurement",
+    "How tenders are assessed against award criteria",
+)
 NO_REFERENCE = "No passage in your draft covers this."
 NOT_CHECKED = "Not checked: the local model gave no usable answer."
 ACTIONS = {
@@ -72,7 +80,29 @@ def reference(row: ReadinessRow) -> str:
     return NO_REFERENCE if row.status == "Missing" else NOT_CHECKED
 
 
-def readiness_markdown(rows: list[ReadinessRow], model: str, notice: Notice | None = None) -> str:
+def rule_reference(rule) -> str:
+    """Title, section and web address of a passage from the local corpus of published procurement documents."""
+    meta = rule.meta
+    title, section = meta.get("title", ""), meta.get("section", "")
+    name = section if section.startswith(title) else f"{title} — {section}"
+    return f"{name}\n{meta.get('url', '')}".strip()
+
+
+def applicable_rules(notice: Notice, retriever) -> list[Chunk]:
+    """The closest published passage for each supplier question. Passages are looked up, not judged against the draft."""
+    questions = [f"What a {notice.stage} notice means for suppliers", *RULE_QUESTIONS]
+    vectors = retriever.model.encode([QUERY_PREFIX + q for q in questions], normalize_embeddings=True).tolist()
+    # Find a Tender notices are published under the Procurement Act 2023, so DSPCR 2011 text is left out.
+    found = retriever.col.query(query_embeddings=vectors, n_results=1, where={"regime": {"$in": ["pa2023", "both"]}})
+    return [
+        Chunk(question, texts[0], metas[0])
+        for question, texts, metas in zip(questions, found["documents"], found["metadatas"]) if texts
+    ]
+
+
+def readiness_markdown(
+    rows: list[ReadinessRow], model: str, notice: Notice | None = None, rules: list | None = None,
+) -> str:
     parts = ["# Bid readiness check", ""]
     if notice:
         parts.extend([f"Buyer document: {notice.title}, {notice.buyer}, Find a Tender notice {notice.notice_id}", notice.url, ""])
@@ -86,4 +116,9 @@ def readiness_markdown(rows: list[ReadinessRow], model: str, notice: Notice | No
             parts.extend([*(f"> {line}" for line in row.evidence.text.splitlines()), ""])
         if row.action:
             parts.extend([f"**Fix:** {row.action}", ""])
+    if rules:
+        parts.extend(["## Published rules that may apply", "", RULES_NOTE, ""])
+        for rule in rules:
+            name, _, url = rule_reference(rule).partition("\n")
+            parts.extend([f"### {rule.sid}", "", f"**Source:** {name}", url, "", *(f"> {line}" for line in rule.text.splitlines()), ""])
     return "\n".join(parts)

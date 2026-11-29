@@ -2,10 +2,13 @@
 
 import streamlit as st
 
-from compliance import ollama_status
+from compliance import Retriever, ollama_status
 from config import OLLAMA_MODEL, SAMPLE_DIR
 from notice import fetch_notice, notice_from_pdf
-from readiness import DISCLAIMER, check_readiness, draft_passages, readiness_markdown, readiness_summary, reference
+from readiness import (
+    DISCLAIMER, RULES_NOTE, applicable_rules, check_readiness, draft_passages, readiness_markdown, readiness_summary,
+    reference, rule_reference,
+)
 
 st.set_page_config(page_title="Bid Readiness Check", layout="wide")
 st.title("Bid Readiness Check")
@@ -52,6 +55,22 @@ if notice:
         st.code("\n".join(f"{key}  {text}" for key, text in notice.requirements.items()), language=None, wrap_lines=True)
         if notice.stage in ("pipeline", "planning"):
             st.caption("This is a pipeline notice: the items are the buyer's stated scope, not the final tender criteria.")
+
+rules = []
+if notice:
+    if st.session_state.get("bid_rules_for") != notice:
+        try:
+            st.session_state.bid_rules = applicable_rules(notice, Retriever())
+        except Exception:
+            st.session_state.bid_rules = []
+        st.session_state.bid_rules_for = notice
+    rules = st.session_state.bid_rules
+    st.markdown("**Published rules that may apply**")
+    st.caption(RULES_NOTE if rules else "The local corpus is not indexed. Run `python ingest.py` to see the published rules.")
+    for rule in rules:
+        name, _, url = rule_reference(rule).partition("\n")
+        with st.expander(f"{rule.sid}: **{name}**"):
+            st.code(f"{url}\n\n{rule.text}", language=None, wrap_lines=True)
 
 st.subheader("2. Your draft")
 # Streamlit drops widget state when another page is shown, so the draft lives under its own key.
@@ -108,6 +127,6 @@ if rows := st.session_state.get("bid_readiness_rows"):
             if row.action:
                 st.markdown(f"**Fix:** {row.action}")
     st.download_button(
-        "Download readiness check (.md)", readiness_markdown(rows, OLLAMA_MODEL, notice),
+        "Download readiness check (.md)", readiness_markdown(rows, OLLAMA_MODEL, notice, rules),
         file_name="bid_readiness_check.md", mime="text/markdown", on_click="ignore",
     )

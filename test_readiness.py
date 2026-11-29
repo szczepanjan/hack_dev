@@ -4,11 +4,12 @@ from unittest.mock import Mock, patch
 
 from streamlit.testing.v1 import AppTest
 
+from compliance import Chunk
 from config import SAMPLE_DIR
 from notice import fetch_notice, notice_from_pdf, notice_from_release, notice_id, requirements_from_description
 from readiness import (
-    ACTIONS, DISCLAIMER, NO_REFERENCE, NOT_CHECKED, check_readiness, draft_passages, readiness_markdown,
-    readiness_summary, reference,
+    ACTIONS, DISCLAIMER, NO_REFERENCE, NOT_CHECKED, RULES_NOTE, applicable_rules, check_readiness, draft_passages,
+    readiness_markdown, readiness_summary, reference, rule_reference,
 )
 
 DEMO = SAMPLE_DIR / "bid_readiness"
@@ -17,6 +18,10 @@ RELEASE = {"releases": [{
     "id": "019426-2025", "tag": ["planning"], "buyer": {"name": "Ministry of Defence"},
     "tender": {"title": "Fleet", "description": f"Background.\n{LEAD} \n1.\t8 x Passenger conveying 4x4. \n2.\t1 x Coach."},
 }]}
+
+
+META = {"title": "Guidance: Pipeline Notice", "section": "What is a pipeline notice?", "url": "https://www.gov.uk/pipeline"}
+RULE = Chunk("What a pipeline notice means for suppliers", "A pipeline notice sets out planned procurements.", META)
 
 
 class NoticeTest(unittest.TestCase):
@@ -125,16 +130,42 @@ class BidReadinessTest(unittest.TestCase):
         self.assertEqual(report.count("**Fix:**"), 6)
         self.assertNotIn("%", report)
 
+    def test_published_rules_are_looked_up_from_the_notice_and_cited_by_source(self):
+        retriever = Mock()
+        retriever.model.encode.return_value.tolist.return_value = [[0.0]] * 5
+        retriever.col.query.return_value = {"documents": [[RULE.text], [], [], [], []], "metadatas": [[META], [], [], [], []]}
+        rules = applicable_rules(self.notice, retriever)
+        self.assertEqual(rules, [RULE])
+        questions = retriever.model.encode.call_args.args[0]
+        self.assertEqual(len(questions), 5)
+        self.assertTrue(questions[0].endswith("What a pipeline notice means for suppliers"))
+        self.assertEqual(retriever.col.query.call_args.kwargs["where"], {"regime": {"$in": ["pa2023", "both"]}})
+        self.assertEqual(
+            rule_reference(RULE), "Guidance: Pipeline Notice — What is a pipeline notice?\nhttps://www.gov.uk/pipeline",
+        )
+        report = readiness_markdown(self.check(), "local-test", self.notice, rules)
+        self.assertIn(RULES_NOTE, report)
+        self.assertIn("### What a pipeline notice means for suppliers", report)
+        self.assertIn("**Source:** Guidance: Pipeline Notice — What is a pipeline notice?\nhttps://www.gov.uk/pipeline", report)
+        self.assertIn("> A pipeline notice sets out planned procurements.", report)
+
     def test_page_reads_the_notice_and_shows_references_for_each_requirement(self):
         with patch("compliance.ollama_status", return_value=(True, "Ollama is ready")), patch(
             "tender.stream_structured_ollama", side_effect=self.generate,
-        ), patch("notice.requests.get", return_value=Mock(status_code=200, json=Mock(return_value=RELEASE))):
+        ), patch("notice.requests.get", return_value=Mock(status_code=200, json=Mock(return_value=RELEASE))), patch(
+            "compliance.Retriever",
+        ), patch("readiness.applicable_rules", return_value=[RULE]):
             app = AppTest.from_file("pages/2_Bid_Readiness.py").run()
             check = lambda: next(button for button in app.button if button.label == "Check my draft")
             self.assertTrue(check().proto.disabled)
             next(button for button in app.button if button.label.startswith("Load sample")).click().run()
             self.assertFalse(app.exception)
             self.assertIn("R4  " + self.notice.requirements["R4"], app.code[0].value)
+            self.assertEqual(
+                app.expander[0].label,
+                "What a pipeline notice means for suppliers: **Guidance: Pipeline Notice — What is a pipeline notice?**",
+            )
+            self.assertIn("A pipeline notice sets out planned procurements.", app.code[1].value)
             check().click().run()
             self.assertFalse(app.exception)
             shown = " ".join(item.value for item in [*app.subheader, *app.markdown, *app.caption])
@@ -142,7 +173,7 @@ class BidReadinessTest(unittest.TestCase):
             self.assertIn("not a prediction of the buyer's decision", shown)
             self.assertEqual(shown.count("**Fix:**"), 6)
             self.assertEqual(
-                app.code[4].value,
+                app.code[5].value,
                 "Buyer: Find a Tender notice 019426-2025, Description, item 4\n"
                 "Yours: Draft response, section 2 — 4x4 vehicles offered, paragraph 3\n\n"
                 "We will supply 2 ambulance-configured 4x4 vehicles.",

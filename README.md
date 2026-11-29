@@ -55,6 +55,8 @@ Each numbered item in the notice's Description becomes one requirement, in the b
 
 The line at the top (for example "5 of 11 requirements evidenced; 4 conflicts; 2 missing") is a count of the cards. It is not a prediction of the buyer's decision. The fixes are fixed wording chosen by status, not model output. The page reuses the Supplier Tender check (`tender.py`). Only the public notice is downloaded; the draft is never sent anywhere but the local model.
 
+Under the notice, **Published rules that may apply** shows one passage for each of five supplier questions (what this notice type means, defence and security contracts, conditions of participation, exclusion grounds, how tenders are assessed). The passages come from the same local corpus as the notice review (Procurement Act 2023, its guidance, published MOD pages and historic public DEFCONs), each with its source title, section and web address, and they are included in the download. They are looked up by similarity and are not checked against the draft. This needs `python ingest.py` to have been run.
+
 Limits: only notices whose Description contains a numbered list are read, up to 12 items; other notice fields and tender documents held on other portals (such as the Defence Sourcing Portal, which needs a supplier login) are not read. **Load sample notice and draft** uses the public pipeline notice 019426-2025 in `data/sample/bid_readiness/` with a synthetic draft. A pipeline notice states scope, not final tender criteria.
 
 ### CLI
