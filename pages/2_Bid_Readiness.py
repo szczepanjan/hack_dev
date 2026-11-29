@@ -118,6 +118,7 @@ if rows := st.session_state.get("bid_readiness_rows"):
     table = st.dataframe(
         [{"": row.requirement_id, "Status": row.status, "Your document": reference(row)} for row in rows],
         hide_index=True, on_select="rerun", selection_mode="single-row", key="bid_readiness_table",
+        height=35 * (len(rows) + 1) + 3,  # tall enough to show every row without scrolling
     )
     if table.selection.rows:
         row = rows[table.selection.rows[0]]
