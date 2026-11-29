@@ -57,21 +57,21 @@ class UploadTest(unittest.TestCase):
             {"summary": "Draft", "applicable_clauses": [], "gaps": [], "checklist": []}, "test", 0,
         )
         with patch("compliance.Retriever"), patch("compliance.analyse", return_value=analyse_result):
-            self.button("Generate compliance analysis").click().run()
+            self.button("Run analysis").click().run()
         self.assertEqual(len(self.app.get("download_button")), 1)
 
         self.upload.return_value = pdf_upload(TEXT_PAGE, SCAN_PAGE)
         self.app.run()
         self.assertIn("page(s) 2", self.app.error[0].value)
         self.assertEqual(self.app.text_area[0].value, "Edited procurement draft")
-        self.assertTrue(self.button("Generate compliance analysis").proto.disabled)
+        self.assertTrue(self.button("Run analysis").proto.disabled)
         self.assertFalse(self.app.get("download_button"))
 
         self.upload.return_value = None
         self.app.run()
         self.assertFalse(self.app.error)
         self.assertEqual(self.app.text_area[0].value, "Edited procurement draft")
-        self.assertFalse(self.button("Generate compliance analysis").proto.disabled)
+        self.assertFalse(self.button("Run analysis").proto.disabled)
         self.assertFalse(self.app.get("download_button"))
 
     def test_text_pdf_accepts_intentional_blank_pages(self):
@@ -84,4 +84,4 @@ class UploadTest(unittest.TestCase):
         self.upload.return_value = pdf_upload(None)
         self.app.run()
         self.assertIn("No text found", self.app.error[0].value)
-        self.assertTrue(self.button("Generate compliance analysis").proto.disabled)
+        self.assertTrue(self.button("Run analysis").proto.disabled)

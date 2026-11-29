@@ -9,10 +9,12 @@ import time
 
 import streamlit as st
 
+import ui
+
 from compliance import Chunk, Retriever, analyse, ollama_status, to_markdown
 from config import OLLAMA_MODEL, OLLAMA_URL, QUICK_MODEL, SAMPLE_DIR
 
-st.set_page_config(page_title="Procurement Compliance Doc Generator", page_icon="📋", layout="wide")
+ui.setup("Notice Review", ":material/gavel:")
 
 
 def read_upload(f) -> str:
@@ -41,23 +43,27 @@ def strip_front_matter(text: str) -> str:
 
 samples = sorted(SAMPLE_DIR.glob("*.md"))
 
+ui.brand()
 with st.sidebar:
-    st.header("Settings")
+    st.html('<div class="side"><div class="op-eyebrow">Settings</div></div>')
     quick = st.toggle("Quick mode", help="Use a smaller model and generate fewer findings.")
     model = QUICK_MODEL if quick else OLLAMA_MODEL
     k = st.slider("Context passages", 4, 10, 5 if quick else 8, key=f"context_{quick}")
     ok, msg = ollama_status(OLLAMA_URL, model)
-    (st.success if ok else st.error)(msg)
-    st.caption("All inference runs locally. No external LLM APIs are called.")
+    if not ok:
+        st.error(msg)
+ui.engine(ok, model)
+ui.navbar(["Compliance workspace", "Notice review"], ok, model)
 
-st.title("📋 Procurement Compliance Doc Generator")
-st.page_link("pages/1_Supplier_Tender.py", label="Review a supplier submission")
-st.write(
-    "Paste or upload a UK defence procurement document (contract notice, ITT, SoR). The app retrieves relevant "
-    "**DSPCR 2011** regulations, **DEFCONs** and MOD guidance, then a local LLM produces applicable clauses, "
-    "a gap analysis and a downloadable compliance checklist."
+ui.header(
+    "Compliance workspace / Notice review", "Notice review",
+    "Retrieves the DSPCR 2011 clauses, DEFCONs and MOD guidance that apply to a procurement document, then drafts "
+    "a gap analysis and a checklist.",
+    [("Corpus", "DSPCR, DEFCONs, MOD guidance"), ("Regimes", "DSPCR 2011 / Procurement Act 2023"), ("Model", model),
+     ("Inference", "This machine")],
 )
 st.caption("Decision support for procurements governed by the DSPCR. Archived DEFCONs may not match the contract.")
+ui.step(1, "Procurement document", "Upload, paste or load a sample")
 
 if "doc" not in st.session_state:
     st.session_state.doc = ""
@@ -66,7 +72,7 @@ if "upload_error" not in st.session_state:
 
 c1, c2 = st.columns([1, 1])
 with c1:
-    up = st.file_uploader("Upload document (.txt, .md, .pdf)", type=["txt", "md", "pdf"])
+    up = st.file_uploader("Document file (TXT, MD or PDF)", type=["txt", "md", "pdf"])
     uploaded = (up.name, hashlib.sha256(up.getvalue()).hexdigest()) if up is not None else None
     if uploaded != st.session_state.get("uploaded"):
         st.session_state.uploaded = uploaded
@@ -78,22 +84,22 @@ with c1:
                     raise ValueError("No text found. Scanned PDFs need OCR first.")
                 st.session_state.doc = text
             except Exception as e:
-                st.session_state.upload_error = f"Could not read the upload: {e}"
+                st.session_state.upload_error = f"The file could not be read: {e}"
 with c2:
     if samples:
-        choice = st.selectbox("...or load a sample MOD contract notice", [p.name for p in samples])
+        choice = st.selectbox("Sample MOD contract notice", [p.name for p in samples])
         if st.button("Load sample"):
             st.session_state.doc = strip_front_matter((SAMPLE_DIR / choice).read_text(encoding="utf-8"))
             st.session_state.upload_error = None
 
 upload_error = st.session_state.upload_error
 if upload_error:
-    st.error(f"{upload_error} Your draft is still in the editor. Remove or replace the upload to continue.")
+    st.error(f"{upload_error} The editor text is unchanged. Remove or replace the file to continue.")
 
 # The widget has its own key so the draft survives a visit to another page.
 st.session_state.doc_input = st.session_state.doc
 document = st.text_area(
-    "Procurement document", key="doc_input", height=300, placeholder="Paste document text here...",
+    "Procurement document", key="doc_input", height=300, placeholder="Paste the document text.",
     on_change=lambda: st.session_state.update(doc=st.session_state.doc_input),
 )
 
@@ -101,7 +107,7 @@ def show_sources(chunks: list[Chunk]) -> None:
     for c in chunks:
         with st.expander(f"{c.sid}: {c.meta.get('section')}"):
             if c.meta.get("url"):
-                st.markdown(f"[View source]({c.meta['url']})")
+                st.markdown(f"[Open source →]({c.meta['url']})")
             st.text(c.text)
 
 
@@ -112,31 +118,31 @@ if upload_error or st.session_state.get("report_basis") != basis:
 
 b1, b2 = st.columns([1, 1])
 can_review = bool(document.strip()) and not upload_error
-run = b1.button("Generate compliance analysis", type="primary", disabled=not (ok and can_review))
-preview = b2.button("Preview sources without generation", disabled=not can_review)
+run = b1.button("Run analysis", type="primary", disabled=not (ok and can_review))
+preview = b2.button("Preview sources", disabled=not can_review)
 if preview:
     try:
-        st.markdown("**Retrieved passages**")
+        ui.step(2, "Retrieved passages", f"{k} passages")
         show_sources(Retriever().retrieve(document, k=k))
     except Exception as e:
-        st.error(f"Could not retrieve passages. Run `python ingest.py` if the index is missing. {e}")
+        st.error(f"Passages could not be retrieved: {e} Run python ingest.py to build the index, then try again.")
 
 if run:
-    status = st.status("Retrieving sources...", expanded=True)
+    status = st.status("Retrieving sources", expanded=True)
     live_sources = st.container()
     progress = status.empty()
     t0 = time.monotonic()
 
     def on_chunks(chunks: list[Chunk]) -> None:
         with live_sources:
-            st.markdown("**Retrieved passages**")
+            ui.step(2, "Retrieved passages", f"{len(chunks)} passages")
             show_sources(chunks)
 
     def on_progress(stage: str, n: int) -> None:
         if stage == "retrieved":
-            status.update(label=f"Generating report from {n} passages...")
+            status.update(label=f"Drafting report from {n} passages")
         else:
-            progress.write(f"{time.monotonic() - t0:.0f}s elapsed")
+            progress.write(f"{time.monotonic() - t0:.0f} s elapsed")
 
     try:
         result = analyse(
@@ -152,22 +158,21 @@ if run:
         st.session_state.result = result
         st.session_state.markdown = to_markdown(result)
         st.session_state.report_basis = basis
-        status.update(label=f"Done in {time.monotonic() - t0:.0f}s", state="complete", expanded=False)
+        status.update(label=f"Completed in {time.monotonic() - t0:.0f} s", state="complete", expanded=False)
     except Exception as e:
-        status.update(label="Failed", state="error")
-        st.error(f"Could not generate the report. {e}")
+        status.update(label="Stopped", state="error")
+        st.error(f"The report was not generated: {e} Confirm that Ollama is running, then run the analysis again.")
 
 result = st.session_state.get("result")
 if result:
     a = result.analysis
-    st.subheader("Summary")
+    ui.step(2, "Compliance report", f"{model} / {result.seconds:.0f} s")
     st.write(a.get("summary", ""))
     if result.warnings:
         with st.expander(f"Report limitations ({len(result.warnings)})"):
-            for w in result.warnings:
-                st.write(f"- {w}")
+            st.dataframe([{"Limitation": w} for w in result.warnings], hide_index=True, width="stretch")
 
-    tab1, tab2, tab3, tab4 = st.tabs(["(a) Applicable clauses", "(b) Gap analysis", "(c) Checklist", "Sources"])
+    tab1, tab2, tab3, tab4 = st.tabs(["Applicable clauses", "Gap analysis", "Checklist", "Sources"])
     with tab1:
         st.dataframe(
             [
@@ -198,12 +203,24 @@ if result:
             hide_index=True,
         )
     with tab3:
-        st.markdown(st.session_state.markdown)
+        st.dataframe(
+            [
+                {
+                    "Action": item.get("item"),
+                    "Reference": item.get("reference"),
+                    "Evidence required": item.get("evidence_required"),
+                    "Sources": ", ".join(item.get("sources", [])),
+                }
+                for item in a["checklist"]
+            ],
+            width="stretch",
+            hide_index=True,
+        )
     with tab4:
         show_sources(result.chunks)
 
     st.download_button(
-        "⬇️ Download compliance checklist (.md)",
+        "Export checklist (.md)",
         st.session_state.markdown,
         file_name="compliance_checklist.md",
         mime="text/markdown",

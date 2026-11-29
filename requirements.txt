@@ -3,4 +3,5 @@ sentence-transformers==6.3.0
 streamlit==1.65.0
 requests==2.34.2
 pypdf==7.2.0
+pypdfium2==4.30.0  # renders a PDF page and locates a passage on it
 beautifulsoup4==4.15.0  # only for scripts/fetch_corpus.py

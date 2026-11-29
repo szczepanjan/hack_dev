@@ -384,7 +384,9 @@ def stream_structured_ollama(
         "model": model,
         "stream": True,
         "format": schema,
-        "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": prompt}],
+        # An empty system prompt keeps the instructions built into the model's Modelfile.
+        "messages": [*([{"role": "system", "content": system_prompt}] if system_prompt else []),
+                     {"role": "user", "content": prompt}],
         "options": {"temperature": 0, "num_ctx": num_ctx, "num_predict": num_predict},
         "keep_alive": "30m",
     }

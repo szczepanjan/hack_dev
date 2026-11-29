@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 
 from compliance import stream_structured_ollama
-from config import OLLAMA_MODEL, OLLAMA_URL
+from config import BUILT_IN_MODEL, OLLAMA_MODEL, OLLAMA_URL
 
 MAX_INPUT_BYTES = 4500
 MAX_REQUIREMENTS = 8
@@ -25,7 +25,8 @@ discontinued, withdrawn, excluded or past items is not part of this bid: skip it
 the same subject if there is one.
 Answer in this order:
 - evidence: the ID of the one passage that states what the supplier offers in this bid on the subject of the
-  requirement, even when that offer fails the requirement, or 'none' if no passage is on that subject.
+  requirement, even when that offer fails the requirement, or 'none' if no passage is on that subject. A passage
+  about a different item (another vehicle type, another document) is not on the subject: answer 'none'.
 - requires: what the requirement asks for, in a few words, keeping any number and whether it is a minimum
   or a maximum.
 - offers: what the chosen passage commits to, in a few words, or 'nothing'.
@@ -87,7 +88,7 @@ def parse_inputs(requirements: str, submission: str) -> tuple[dict[str, str], di
 
 
 def review_tender(
-    criteria: dict[str, str], passages: dict[str, Passage], model: str = OLLAMA_MODEL,
+    criteria: dict[str, str], passages: dict[str, Passage], model: str = OLLAMA_MODEL, on_progress=None,
 ) -> list[Assessment]:
     schema = {
         "type": "object",
@@ -112,10 +113,14 @@ def review_tender(
         raise ValueError("The submission has too many short sections for a single demo review.")
 
     rows = []
-    for key, requirement in criteria.items():
+    for number, (key, requirement) in enumerate(criteria.items(), 1):
+        if on_progress:
+            on_progress(number, len(criteria), key)
         # The passages come first so Ollama reuses its cached prefix for every requirement.
         response = "".join(stream_structured_ollama(
-            f"{context}\n\nREQUIREMENT {key}: {requirement}", schema, SYSTEM, OLLAMA_URL, model,
+            # The built-in model carries SYSTEM and the compliance checklist itself; sending a system message would replace them.
+            f"{context}\n\nREQUIREMENT {key}: {requirement}", schema,
+            "" if model.removesuffix(":latest") == BUILT_IN_MODEL else SYSTEM, OLLAMA_URL, model,
             num_ctx=8192, num_predict=200,
             length_error="Ollama hit the assessment length limit. Shorten the requirement.",
         ))
