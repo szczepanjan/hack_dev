@@ -11,22 +11,33 @@ st.title("Supplier Tender Review")
 st.caption("Compare the buyer’s mandatory requirements with quoted supplier evidence. Draft for assessor sign-off.")
 
 demo = SAMPLE_DIR / "tender_demo"
-st.session_state.setdefault("tender_requirements", "")
-st.session_state.setdefault("tender_submission", "")
+
+
+def keep(name: str) -> None:
+    st.session_state[name] = st.session_state[f"{name}_input"]
+
+
+# Streamlit drops widget state when another page is shown, so the drafts live under their own keys.
+for name in ("tender_requirements", "tender_submission"):
+    st.session_state.setdefault(name, "")
 if st.button("Load sample tender and response"):
     st.session_state.tender_requirements = (demo / "buyer.txt").read_text(encoding="utf-8")
     st.session_state.tender_submission = (demo / "supplier.md").read_text(encoding="utf-8")
+for name in ("tender_requirements", "tender_submission"):
+    st.session_state[f"{name}_input"] = st.session_state[name]
 
 buyer, supplier = st.columns(2)
 with buyer:
     requirements = st.text_area(
-        "Buyer requirements", key="tender_requirements", height=235,
+        "Buyer requirements", key="tender_requirements_input", height=235,
+        on_change=keep, args=("tender_requirements",),
         placeholder="M1 | State the mandatory requirement here.",
         help="Enter one mandatory criterion per line using ID | Requirement.",
     )
 with supplier:
     submission = st.text_area(
-        "Supplier submission and attachments", key="tender_submission", height=235,
+        "Supplier submission and attachments", key="tender_submission_input", height=235,
+        on_change=keep, args=("tender_submission",),
         placeholder="## Supplier response, page 1\n\nPaste the supplier text here.",
         help="Paste the response and relevant attachment text. Use Markdown headings to label sections or pages.",
     )

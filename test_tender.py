@@ -28,6 +28,7 @@ class TenderDemoTest(unittest.TestCase):
         self.assertIn("Attachment A", rows[3].evidence.location)
         self.assertIn("14 business days", assessment_markdown(rows, "local-test"))
         self.assertIn("Alex Morgan", generate.call_args.args[0])
+        self.assertIn("Attachment A — Replacement procedure, page 4", generate.call_args.args[0])
 
     def test_invalid_source_and_missing_row_leave_reviewable_criteria(self):
         self.reply["M1"] = ["supports", "E99"]
@@ -47,6 +48,18 @@ class TenderDemoTest(unittest.TestCase):
             app.button[1].click().run()
             self.assertFalse(app.exception)
             self.assertEqual(len(app.dataframe[0].value), 4)
+            self.assertEqual(len(app.get("download_button")), 1)
+            # Visiting another page discards widget state; the draft and its report must survive.
+            widget_keys = {area.key for area in app.text_area}
+            kept = {key: app.session_state[key] for key in (
+                "tender_requirements", "tender_submission", "tender_review_basis", "tender_review_rows",
+            ) if key not in widget_keys}
+            app = AppTest.from_file("pages/1_Supplier_Tender.py")
+            for key, value in kept.items():
+                app.session_state[key] = value
+            app.run()
+            self.assertFalse(app.exception)
+            self.assertIn("M4 |", app.text_area[0].value)
             self.assertEqual(len(app.get("download_button")), 1)
             app.text_area[0].set_value("M1 | Other requirement").run()
             self.assertFalse(app.get("download_button"))
