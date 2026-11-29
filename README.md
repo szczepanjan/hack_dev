@@ -1,1 +1,75 @@
-# hack_dev
+# hack_dev — Procurement Compliance Doc Generator
+
+A local RAG tool for procurements governed by the **Defence and Security Public Contracts Regulations 2011** (DSPCR). Paste or upload a procurement document to retrieve DSPCR regulations, DEFCON clauses and MOD guidance from a local ChromaDB index. **Ollama** (`llama3.1:8b` by default) generates a review with:
+
+- **(a)** applicable compliance clauses,
+- **(b)** a gap analysis of missing items,
+- **(c)** a compliance checklist you can download as Markdown.
+
+Everything runs on your machine: sentence-transformers embeddings, ChromaDB, Ollama. No external LLM APIs, no auth, no fine-tuning.
+
+## Setup
+
+Requires Python 3.10+ and [Ollama](https://ollama.com/download). Start the Ollama desktop app or run `OLLAMA_NO_CLOUD=1 ollama serve` in a separate terminal if Ollama is not already running.
+
+```bash
+# 1. Local LLM
+ollama pull llama3.1:8b
+ollama pull llama3.2:3b          # optional: "Quick mode" in the app
+
+# 2. Python deps
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+# 3. Build the vector index from data/ (downloads the embedding model the first time)
+python ingest.py
+
+# 4. Run the app
+streamlit run app.py              # http://localhost:8501
+```
+
+In the app, click **Load sample**, then **Preview sources without generation** or **Generate compliance analysis**. After the report appears, click **Download compliance checklist (.md)**. For PDFs, use a text PDF or run OCR first.
+
+### CLI
+
+```bash
+# Retrieval only: check which passages a document pulls in without using the LLM
+python compliance.py data/sample/mod_contract_notice_crarrv_brake_lights.md --retrieve-only
+
+# Full run: writes the Markdown checklist
+python compliance.py data/sample/mod_contract_notice_crarrv_brake_lights.md -o outputs/checklist.md
+python compliance.py data/sample/mod_contract_notice_crarrv_brake_lights.md --quick -o outputs/quick-checklist.md
+```
+
+### Performance
+
+The app shows retrieved passages before the report is ready. **Quick mode** uses `llama3.2:3b`, fewer passages and a shorter report; **Standard** uses `llama3.1:8b` for a broader review. CPU inference time varies by machine. The selected model stays warm for up to 30 minutes after generation.
+
+## How it works
+
+| Step | File | Details |
+|---|---|---|
+| Corpus | `scripts/fetch_corpus.py` → `data/` | Downloads and normalises the sources below to Markdown with front matter (title, url, edition, licence). The output is committed, so you only need to re-run this to refresh. |
+| Ingest | `ingest.py` | Splits documents on headings, then into ~1200-char windows with 200-char overlap. Embeds with `BAAI/bge-small-en-v1.5` and stores in `chroma_db/`. `data/sample/` is excluded. |
+| Retrieve | `compliance.py` | Hybrid retrieval: (1) exact lookup of regulations and DEFCONs the document cites by number, (2) reserved slots for DEFCON clauses, (3) multi-query semantic search (document pieces plus standard compliance topics) fused with reciprocal rank fusion. |
+| Generate | `compliance.py` | One structured Ollama call. The model cites retrieved passage IDs; the app takes reference names from source metadata and builds the checklist directly from the gap actions and evidence. Citation presence does not prove that a finding is correct. |
+| UI | `app.py` | Streamlit: paste or upload (.txt/.md/.pdf), view the sources, see results in tabs, download the Markdown checklist. |
+
+Settings can be overridden with environment variables: `OLLAMA_URL` (loopback only), `OLLAMA_MODEL` (local models only), `EMBED_MODEL`, `CHROMA_DIR` (see `config.py`). Once models are downloaded and the corpus is indexed, processing can run offline.
+
+## Corpus (`data/`)
+
+| Folder | Content | Source |
+|---|---|---|
+| `dspcr/` | Defence and Security Public Contracts Regulations 2011, Parts 1–9A, version as at 23 Feb 2025 | [legislation.gov.uk SI 2011/1848](https://www.legislation.gov.uk/uksi/2011/1848) |
+| `defcons/` | DEFCON 129, 513, 531, 532A, 532B, 609, 632, 659, 703, 705 | MOD Acquisition Operating Framework (aof.mod.uk), archived by the Internet Archive |
+| `guidance/` | MOD DSPCR guidance chapters 8, 12, 13, 14; Cyber Security Model (DEFCON 658); UKDI/DASA terms (DEFCON 705); ISC contract terms with its DEFCON edition list | GOV.UK |
+| `sample/` | Real MOD contract notice: *CRARRV Brake Light Kits* (DSPCR reg. 16 negotiated procedure without prior publication) | [Contracts Finder](https://www.contractsfinder.service.gov.uk/notice/987ae7f8-c258-4c84-97f2-667e9af086bc) |
+
+All material is Crown copyright, used under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+
+**Caveats**
+
+- The current MOD *Knowledge in Defence* (KiD) portal required a login. The bundled archive editions are historical (2002–2010) and include DEFCON 659, not 659A. Verify the terms incorporated in the actual contract.
+- From 24 February 2025, the Procurement Act 2023 generally replaced the DSPCR. Check the [transitional and saving provisions](https://www.legislation.gov.uk/uksi/2024/716/regulation/3) before using this corpus; it does not cover the new regime.
+- Reports are decision support, not legal advice. For long documents, the model reviews only the beginning; split long documents and review the remaining sections separately.
