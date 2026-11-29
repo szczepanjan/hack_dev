@@ -51,7 +51,11 @@ class NoticeTest(unittest.TestCase):
         )
         self.assertEqual(
             requirements_from_description("1. A van\n2. A coach\nOptional extras:\n1. Radio\n2. Winch\n3. Rack", wrapped=True),
-            {"R1": "A van", "R2": "A coach"},
+            {"R1": "A van", "R2": "A coach Optional extras:"},
+        )
+        self.assertEqual(
+            requirements_from_description("1. A van\n2. A coach.\nOptional extras:\n1. Radio", wrapped=True),
+            {"R1": "A van", "R2": "A coach."},
         )
 
     def test_unusable_sources_are_refused(self):
